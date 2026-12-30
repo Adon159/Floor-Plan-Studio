@@ -5,10 +5,18 @@
   --font-sans: "DM Sans", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono", ui-monospace, SFMono-Regular, monospace;
 
-  --color-paper: #faf9f6;
-  --color-ink: #111827;
-  --color-cobalt: #1d4ed8;
-  --color-slate-line: #e2e8f0;
+  --color-paper: #fbf8f3;
+  --color-surface: #faf6f0;
+  --color-canvas: #f7f3ec;
+  --color-border-warm: #e6ddd0;
+  --color-ink: #2b2623;
+  --color-ink-muted: #6b6259;
+  --color-terracotta: #c25e2a;
+  --color-terracotta-hover: #a94e20;
+  --color-sage-bg: #dce6da;
+  --color-sage-ink: #3d5c3a;
+  --color-rose-bg: #efe1de;
+  --color-rose-ink: #8c3b31;
 }
 
 @layer base {
@@ -41,10 +49,10 @@
   }
 }
 
-/* Subtle architectural dot/grid background only for active drafting viewport */
+/* Warm architectural dot-grid drafting viewport */
 .drafting-surface {
-  background-color: #faf9f6;
-  background-image: radial-gradient(rgba(17, 24, 39, 0.08) 0.75px, transparent 0.75px);
+  background-color: #fbf8f3;
+  background-image: radial-gradient(rgba(110, 95, 76, 0.22) 1px, transparent 1px);
   background-size: 20px 20px;
 }
 

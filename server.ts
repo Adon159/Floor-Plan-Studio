@@ -23,6 +23,7 @@ import {
   generateSingleRoomLayout,
   refineLayoutWithAI,
 } from './src/lib/gemini-layout.ts';
+import { extractFloorPlanFromImages } from './src/lib/gemini-scan.ts';
 import { DEFAULT_CATALOG } from './src/lib/catalog.ts';
 import type { CatalogItemDef, FlatProject, FurnitureItem, GeometryIssue, LayoutRecord, Room } from './src/types/plan.ts';
 
@@ -86,6 +87,7 @@ const roomSchema = z.object({
   ]),
   originXMm: z.number(),
   originYMm: z.number(),
+  ceilingHeightMm: z.number().min(1800).max(8000).optional(),
   polygon: z.array(pointSchema).min(3),
   wallIsExterior: z.array(z.boolean()),
   openings: z.array(openingSchema),
@@ -112,6 +114,7 @@ const refineSchema = z.object({
   issues: z.array(z.any()),
   styleBrief: z.string().max(600).default('modern minimal'),
   userNote: z.string().max(400).optional(),
+  catalog: z.array(z.any()).optional(),
 });
 
 function formatAiError(err: unknown): { status: number; message: string } {
@@ -274,6 +277,10 @@ app.post('/api/layout/refine', async (req: Request, res: Response) => {
       res.status(400).json({ error: 'Invalid refine payload.' });
       return;
     }
+    const activeCatalog: CatalogItemDef[] =
+      Array.isArray(parsed.data.catalog) && parsed.data.catalog.length > 0
+        ? (parsed.data.catalog as CatalogItemDef[])
+        : DEFAULT_CATALOG;
     const refined = await refineLayoutWithAI({
       room: parsed.data.room as Room,
       exteriorWallMm: parsed.data.exteriorWallMm,
@@ -282,6 +289,7 @@ app.post('/api/layout/refine', async (req: Request, res: Response) => {
       issues: parsed.data.issues as GeometryIssue[],
       styleBrief: parsed.data.styleBrief,
       userNote: parsed.data.userNote,
+      catalog: activeCatalog,
     });
     res.json({ refined });
   } catch (err) {
@@ -290,6 +298,41 @@ app.post('/api/layout/refine', async (req: Request, res: Response) => {
     res.status(status).json({ error: message });
   }
 });
+
+// --- AI Photo / Sketch Room Extraction (LiDAR alternative for browser uploads) ---
+app.post(
+  '/api/scan/extract',
+  express.json({ limit: '16mb' }),
+  async (req: Request, res: Response) => {
+    try {
+      const schema = z.object({
+        images: z
+          .array(
+            z.object({
+              mimeType: z.enum(['image/png', 'image/jpeg', 'image/webp']),
+              data: z.string().min(50),
+            }),
+          )
+          .min(1)
+          .max(4),
+        knownWallMm: z.number().min(800).max(25000).optional(),
+        ceilingHeightMm: z.number().min(1800).max(6000).optional(),
+        roomHint: z.string().max(300).optional(),
+      });
+      const parsed = schema.safeParse(req.body);
+      if (!parsed.success) {
+        res.status(400).json({ error: 'Invalid photo scan payload. Upload 1–4 PNG, JPEG, or WebP images.' });
+        return;
+      }
+      const extracted = await extractFloorPlanFromImages(parsed.data);
+      res.json({ room: extracted });
+    } catch (err) {
+      console.error('AI photo scan extraction failed:', err);
+      const { status, message } = formatAiError(err);
+      res.status(status).json({ error: message });
+    }
+  },
+);
 
 // --- Authenticated Cloud SQL Persistence API ---
 app.get('/api/state', requireAuth, async (req: AuthRequest, res: Response) => {
@@ -421,7 +464,7 @@ const PORT = Number(process.env.PORT || 3000);
 async function startServer() {
   if (!isProd) {
     const vite = await createViteServer({
-      server: { middlewareMode: true },
+      server: { middlewareMode: true, hmr: false },
       appType: 'spa',
     });
     app.use(vite.middlewares);

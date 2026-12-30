@@ -24,6 +24,7 @@ export const DEFAULT_CATALOG: CatalogItemDef[] = [
     category: 'Seating',
     defaultWidthMm: 2100,
     defaultDepthMm: 900,
+    defaultHeightMm: 820,
     defaultLayer: 'base',
     defaultVariant: 'standard',
     isCoreCatalog: true,
@@ -36,6 +37,7 @@ export const DEFAULT_CATALOG: CatalogItemDef[] = [
     category: 'Seating',
     defaultWidthMm: 780,
     defaultDepthMm: 820,
+    defaultHeightMm: 800,
     defaultLayer: 'base',
     defaultVariant: 'standard',
     isCoreCatalog: true,
@@ -48,6 +50,7 @@ export const DEFAULT_CATALOG: CatalogItemDef[] = [
     category: 'Tables',
     defaultWidthMm: 1200,
     defaultDepthMm: 600,
+    defaultHeightMm: 420,
     defaultLayer: 'base',
     defaultVariant: 'oval',
     isCoreCatalog: true,
@@ -60,6 +63,7 @@ export const DEFAULT_CATALOG: CatalogItemDef[] = [
     category: 'Tables',
     defaultWidthMm: 1600,
     defaultDepthMm: 900,
+    defaultHeightMm: 750,
     defaultLayer: 'base',
     defaultVariant: 'rect',
     isCoreCatalog: true,
@@ -72,6 +76,7 @@ export const DEFAULT_CATALOG: CatalogItemDef[] = [
     category: 'Seating',
     defaultWidthMm: 460,
     defaultDepthMm: 500,
+    defaultHeightMm: 840,
     defaultLayer: 'base',
     defaultVariant: 'standard',
     isCoreCatalog: true,
@@ -84,6 +89,7 @@ export const DEFAULT_CATALOG: CatalogItemDef[] = [
     category: 'Bedroom',
     defaultWidthMm: 1600,
     defaultDepthMm: 2050,
+    defaultHeightMm: 1100,
     defaultLayer: 'base',
     defaultVariant: 'standard',
     isCoreCatalog: true,
@@ -96,6 +102,7 @@ export const DEFAULT_CATALOG: CatalogItemDef[] = [
     category: 'Bedroom',
     defaultWidthMm: 480,
     defaultDepthMm: 420,
+    defaultHeightMm: 520,
     defaultLayer: 'base',
     defaultVariant: 'rect',
     isCoreCatalog: true,
@@ -108,6 +115,7 @@ export const DEFAULT_CATALOG: CatalogItemDef[] = [
     category: 'Storage',
     defaultWidthMm: 1500,
     defaultDepthMm: 600,
+    defaultHeightMm: 2200,
     defaultLayer: 'base',
     defaultVariant: 'rect',
     isCoreCatalog: true,
@@ -120,6 +128,7 @@ export const DEFAULT_CATALOG: CatalogItemDef[] = [
     category: 'Work',
     defaultWidthMm: 1300,
     defaultDepthMm: 650,
+    defaultHeightMm: 750,
     defaultLayer: 'base',
     defaultVariant: 'rect',
     isCoreCatalog: true,
@@ -132,6 +141,7 @@ export const DEFAULT_CATALOG: CatalogItemDef[] = [
     category: 'Work',
     defaultWidthMm: 540,
     defaultDepthMm: 540,
+    defaultHeightMm: 950,
     defaultLayer: 'base',
     defaultVariant: 'standard',
     isCoreCatalog: true,
@@ -144,6 +154,7 @@ export const DEFAULT_CATALOG: CatalogItemDef[] = [
     category: 'Storage',
     defaultWidthMm: 1200,
     defaultDepthMm: 360,
+    defaultHeightMm: 1800,
     defaultLayer: 'base',
     defaultVariant: 'rect',
     isCoreCatalog: true,
@@ -156,6 +167,7 @@ export const DEFAULT_CATALOG: CatalogItemDef[] = [
     category: 'Storage',
     defaultWidthMm: 1600,
     defaultDepthMm: 420,
+    defaultHeightMm: 500,
     defaultLayer: 'base',
     defaultVariant: 'rect',
     isCoreCatalog: true,
@@ -168,6 +180,7 @@ export const DEFAULT_CATALOG: CatalogItemDef[] = [
     category: 'Tables',
     defaultWidthMm: 460,
     defaultDepthMm: 460,
+    defaultHeightMm: 540,
     defaultLayer: 'base',
     defaultVariant: 'round',
     isCoreCatalog: true,
@@ -180,6 +193,7 @@ export const DEFAULT_CATALOG: CatalogItemDef[] = [
     category: 'Layering',
     defaultWidthMm: 2600,
     defaultDepthMm: 1900,
+    defaultHeightMm: 15,
     defaultLayer: 'floor_rug',
     defaultVariant: 'rect',
     isCoreCatalog: true,
@@ -192,6 +206,7 @@ export const DEFAULT_CATALOG: CatalogItemDef[] = [
     category: 'Layering',
     defaultWidthMm: 320,
     defaultDepthMm: 320,
+    defaultHeightMm: 480,
     defaultLayer: 'tabletop',
     defaultVariant: 'round',
     isCoreCatalog: true,
@@ -204,6 +219,7 @@ export const DEFAULT_CATALOG: CatalogItemDef[] = [
     category: 'Seating',
     defaultWidthMm: 480,
     defaultDepthMm: 480,
+    defaultHeightMm: 440,
     defaultLayer: 'base',
     defaultVariant: 'round',
     isCoreCatalog: false,
@@ -216,6 +232,7 @@ export const DEFAULT_CATALOG: CatalogItemDef[] = [
     category: 'Layering',
     defaultWidthMm: 460,
     defaultDepthMm: 460,
+    defaultHeightMm: 1200,
     defaultLayer: 'base',
     defaultVariant: 'round',
     isCoreCatalog: false,
@@ -246,3 +263,39 @@ export const DEFAULT_CATEGORY_MAPPINGS: CategoryMappingEntry[] = [
 export const DEFAULT_EXTERIOR_WALL_MM = 200;
 export const DEFAULT_INTERIOR_WALL_MM = 100;
 export const DEFAULT_WALKWAY_WIDTH_MM = 900;
+export const DEFAULT_CEILING_HEIGHT_MM = 2700;
+
+export function getDefaultHeightForType(type: string, catalog?: CatalogItemDef[]): number {
+  const fromActive = catalog?.find((c) => c.type === type);
+  if (fromActive && Number.isFinite(fromActive.defaultHeightMm) && fromActive.defaultHeightMm > 0) {
+    return fromActive.defaultHeightMm;
+  }
+  const fromBuiltIn = DEFAULT_CATALOG.find((c) => c.type === type);
+  if (fromBuiltIn) return fromBuiltIn.defaultHeightMm;
+  return 750;
+}
+
+export function hydrateCatalogWithDefaults(saved: CatalogItemDef[]): CatalogItemDef[] {
+  if (!Array.isArray(saved) || saved.length === 0) return DEFAULT_CATALOG;
+  const builtInMap = new Map(DEFAULT_CATALOG.map((c) => [c.type, c]));
+  return saved.map((entry) => {
+    const fallback = builtInMap.get(entry.type);
+    return {
+      ...entry,
+      defaultHeightMm:
+        typeof entry.defaultHeightMm === 'number' && entry.defaultHeightMm > 0
+          ? entry.defaultHeightMm
+          : fallback?.defaultHeightMm ?? 750,
+    };
+  });
+}
+
+export function slugifyFurnitureType(label: string): string {
+  const cleaned = label
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^_+|_+$/g, '');
+  return cleaned || `custom_${Date.now().toString(36)}`;
+}
+

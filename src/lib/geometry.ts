@@ -11,7 +11,7 @@ import type {
 } from '../types/plan.ts';
 
 export function formatLength(mm: number, unit: DisplayUnit): string {
-  if (unit === 'mm') return `${Math.round(mm)} mm`;
+  if (unit === 'mm') return `${Math.round(mm).toLocaleString('en-US')} mm`;
   if (unit === 'm') return `${(mm / 1000).toFixed(2)} m`;
   const totalInches = mm / 25.4;
   const feet = Math.floor(totalInches / 12);
@@ -25,6 +25,41 @@ export function formatArea(sqm: number, unit: DisplayUnit): string {
     return `${(sqm * 10.7639).toFixed(1)} ft²`;
   }
   return `${sqm.toFixed(2)} m²`;
+}
+
+export function formatLengthShort(mm: number, unit: DisplayUnit): string {
+  if (unit === 'mm') return `${Math.round(mm)}`;
+  if (unit === 'm') return `${(mm / 1000).toFixed(2)}`;
+  const totalInches = mm / 25.4;
+  const feet = Math.floor(totalInches / 12);
+  const inches = Math.round(totalInches - feet * 12);
+  if (inches === 12) return `${feet + 1}'0"`;
+  return `${feet}'${inches}"`;
+}
+
+export function formatDimsWDH(
+  widthMm: number,
+  depthMm: number,
+  heightMm: number,
+  unit: DisplayUnit,
+): string {
+  if (unit === 'mm') return `${Math.round(widthMm)} × ${Math.round(depthMm)} × ${Math.round(heightMm)} mm`;
+  if (unit === 'm') {
+    return `${(widthMm / 1000).toFixed(2)} × ${(depthMm / 1000).toFixed(2)} × ${(heightMm / 1000).toFixed(2)} m`;
+  }
+  return `${formatLengthShort(widthMm, 'ft_in')} × ${formatLengthShort(depthMm, 'ft_in')} × ${formatLengthShort(heightMm, 'ft_in')}`;
+}
+
+export function getItemFootprintSqm(widthMm: number, depthMm: number): number {
+  return (Math.max(0, widthMm) * Math.max(0, depthMm)) / 1_000_000;
+}
+
+export function computeFurnitureCoverage(items: FurnitureItem[], clearAreaSqm: number) {
+  const footprintSqm = items
+    .filter((it) => it.zLayer === 'base')
+    .reduce((sum, it) => sum + getItemFootprintSqm(it.widthMm, it.depthMm), 0);
+  const pct = clearAreaSqm > 0 ? Math.min(999, Math.round((footprintSqm / clearAreaSqm) * 100)) : 0;
+  return { footprintSqm, pct };
 }
 
 export function parseInputLengthToMm(raw: string, unit: DisplayUnit): number | null {
@@ -318,7 +353,7 @@ function isAllowedLayerPair(a: FurnitureItem, b: FurnitureItem): string | null {
 }
 
 export function runGeometryDiagnostics(
-  room: Pick<Room, 'polygon' | 'wallIsExterior' | 'openings' | 'fixtures'>,
+  room: Pick<Room, 'polygon' | 'wallIsExterior' | 'openings' | 'fixtures' | 'ceilingHeightMm'>,
   items: FurnitureItem[],
   exteriorWallMm: number,
   interiorWallMm: number,
@@ -333,6 +368,7 @@ export function runGeometryDiagnostics(
   let overlapCount = 0;
   let doorBlockedCount = 0;
   let fixtureOverlapCount = 0;
+  let heightWarningCount = 0;
 
   // 1. Bounds check (exclude tabletop lamps since they sit on tables checked below)
   for (const item of items) {
@@ -430,7 +466,23 @@ export function runGeometryDiagnostics(
     }
   }
 
-  const hasHardFailure = outOfBoundsCount > 0 || overlapCount > 0 || doorBlockedCount > 0 || fixtureOverlapCount > 0;
+  // 5. Ceiling clearance warning check when heightMm is present
+  const ceilingMm = room.ceilingHeightMm ?? 2700;
+  for (const item of items) {
+    if (typeof item.heightMm === 'number' && item.heightMm > ceilingMm) {
+      heightWarningCount++;
+      issues.push({
+        id: `ceil-${item.id}`,
+        kind: 'height_exceeds_ceiling',
+        severity: 'warning',
+        itemIds: [item.id],
+        message: `${item.label} height (${Math.round(item.heightMm)} mm) exceeds room ceiling (${Math.round(ceilingMm)} mm).`,
+      });
+    }
+  }
+
+  const hasHardFailure =
+    outOfBoundsCount > 0 || overlapCount > 0 || doorBlockedCount > 0 || fixtureOverlapCount > 0;
   return {
     status: hasHardFailure ? 'failed' : 'passed',
     label: hasHardFailure ? 'Geometry checks failed' : 'Geometry checks passed',
@@ -440,6 +492,7 @@ export function runGeometryDiagnostics(
     overlapCount,
     doorBlockedCount,
     fixtureOverlapCount,
+    heightWarningCount,
     allowedLayerInteractions,
     issues,
   };

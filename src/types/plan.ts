@@ -18,7 +18,7 @@ export type RoomType =
   | 'foyer'
   | 'laundry';
 
-export type FurnitureType =
+export type BuiltinFurnitureType =
   | 'sofa'
   | 'armchair'
   | 'coffee_table'
@@ -36,6 +36,8 @@ export type FurnitureType =
   | 'lamp'
   | 'ottoman'
   | 'floor_plant';
+
+export type FurnitureType = BuiltinFurnitureType | (string & {});
 
 export type FurnitureVariant =
   | 'rect'
@@ -95,6 +97,7 @@ export interface Room {
   roomType: RoomType;
   originXMm: number;
   originYMm: number;
+  ceilingHeightMm?: number; // default 2700 mm
   polygon: Point[]; // closed polygon vertices in mm relative to room origin (clockwise/CCW)
   wallIsExterior: boolean[]; // parallel to edges
   openings: Opening[];
@@ -127,8 +130,10 @@ export interface FurnitureItem {
   yMm: number;
   widthMm: number;
   depthMm: number;
+  heightMm?: number; // vertical height in mm
   rotationDeg: number; // 0..359
   zLayer: ZLayer;
+  isCustom?: boolean;
   rationale?: string;
 }
 
@@ -177,19 +182,21 @@ export interface LayoutRecord {
 export interface CatalogItemDef {
   type: FurnitureType;
   label: string;
-  category: 'Seating' | 'Tables' | 'Bedroom' | 'Storage' | 'Work' | 'Layering';
+  category: 'Seating' | 'Tables' | 'Bedroom' | 'Storage' | 'Work' | 'Layering' | 'Custom';
   defaultWidthMm: number;
   defaultDepthMm: number;
+  defaultHeightMm: number;
   defaultLayer: ZLayer;
   defaultVariant: FurnitureVariant;
   isCoreCatalog: boolean; // true for the 15 handoff core movable types
   isPlaceholder: boolean;
+  isCustom?: boolean;
   notes: string;
 }
 
 export interface GeometryIssue {
   id: string;
-  kind: 'out_of_bounds' | 'overlap' | 'door_blocked' | 'fixture_overlap';
+  kind: 'out_of_bounds' | 'overlap' | 'door_blocked' | 'fixture_overlap' | 'height_exceeds_ceiling';
   severity: 'error' | 'warning';
   itemIds: string[];
   message: string;
@@ -204,6 +211,7 @@ export interface GeometryDiagnostics {
   overlapCount: number;
   doorBlockedCount: number;
   fixtureOverlapCount: number;
+  heightWarningCount: number;
   allowedLayerInteractions: string[];
   issues: GeometryIssue[];
 }

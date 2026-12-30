@@ -1,5 +1,6 @@
 import type { CategoryMappingEntry, FurnitureItem, LayoutRecord } from '../types/plan.ts';
-import { polygonBounds } from './geometry.ts';
+import { computeFurnitureCoverage, getItemFootprintSqm, polygonBounds } from './geometry.ts';
+import { getDefaultHeightForType } from './catalog.ts';
 
 function downloadFile(content: string, filename: string, mimeType: string) {
   const blob = new Blob([content], { type: mimeType });
@@ -42,21 +43,26 @@ export function buildTokenizerPreview(layout: LayoutRecord): string[] {
 
 export function layoutToTrainingJson(layout: LayoutRecord) {
   const bounds = polygonBounds(layout.roomPolygon);
+  const coverage = computeFurnitureCoverage(layout.items, layout.areaClearSqm);
   const sortedItems = [...layout.items]
     .sort((a, b) => b.widthMm * b.depthMm - a.widthMm * a.depthMm)
     .map((item: FurnitureItem) => ({
       type: item.type,
+      label: item.label,
       variant: item.variant ?? 'standard',
       x_mm: Math.round(item.xMm),
       y_mm: Math.round(item.yMm),
       width_mm: Math.round(item.widthMm),
       depth_mm: Math.round(item.depthMm),
+      height_mm: Math.round(item.heightMm ?? getDefaultHeightForType(item.type)),
+      footprint_sqm: Number(getItemFootprintSqm(item.widthMm, item.depthMm).toFixed(3)),
       rotation_deg: Math.round(item.rotationDeg),
       z_layer: item.zLayer,
+      is_custom: Boolean(item.isCustom),
     }));
 
   return {
-    schema_version: 'flatplan_room_v1',
+    schema_version: 'flatplan_room_v2',
     layout_id: layout.id,
     dataset_split: layout.datasetSplit ?? 'train',
     source_dataset: layout.sourceDataset ?? 'preset',
@@ -71,6 +77,8 @@ export function layoutToTrainingJson(layout: LayoutRecord) {
     },
     area_clear_sqm: Number(layout.areaClearSqm.toFixed(3)),
     area_centreline_sqm: Number(layout.areaCentrelineSqm.toFixed(3)),
+    total_furniture_footprint_sqm: Number(coverage.footprintSqm.toFixed(3)),
+    furniture_coverage_pct: coverage.pct,
     outline_polygon_mm: layout.roomPolygon.map((p) => [Math.round(p.x), Math.round(p.y)]),
     openings: layout.openings,
     fixtures: layout.fixtures,
@@ -218,6 +226,8 @@ export function exportMetricsCsv(layouts: LayoutRecord[]) {
     'variation_label',
     'used_few_shot_count',
     'item_count',
+    'total_furniture_footprint_sqm',
+    'furniture_coverage_pct',
     'area_clear_sqm',
     'area_centreline_sqm',
     'geometry_status',
@@ -233,33 +243,38 @@ export function exportMetricsCsv(layouts: LayoutRecord[]) {
     'created_at',
   ];
 
-  const rows = layouts.map((l) => [
-    l.id,
-    l.datasetSplit ?? 'train',
-    l.sourceDataset ?? 'preset',
-    l.splitGroup,
-    l.variationGroupId,
-    l.roomId,
-    l.roomName,
-    l.roomType,
-    l.source,
-    l.variationLabel,
-    l.usedFewShotCount,
-    l.items.length,
-    l.areaClearSqm.toFixed(2),
-    l.areaCentrelineSqm.toFixed(2),
-    l.geometryStatus,
-    l.overlapCount,
-    l.outOfBoundsCount,
-    l.doorBlockedCount,
-    l.review?.decision ?? '',
-    l.review?.rating ?? '',
-    l.review ? (l.review.rating / 5).toFixed(2) : '',
-    l.review?.notes ?? '',
-    l.isTrainingExample,
-    l.styleBrief,
-    l.createdAt,
-  ]);
+  const rows = layouts.map((l) => {
+    const cov = computeFurnitureCoverage(l.items, l.areaClearSqm);
+    return [
+      l.id,
+      l.datasetSplit ?? 'train',
+      l.sourceDataset ?? 'preset',
+      l.splitGroup,
+      l.variationGroupId,
+      l.roomId,
+      l.roomName,
+      l.roomType,
+      l.source,
+      l.variationLabel,
+      l.usedFewShotCount,
+      l.items.length,
+      cov.footprintSqm.toFixed(2),
+      cov.pct,
+      l.areaClearSqm.toFixed(2),
+      l.areaCentrelineSqm.toFixed(2),
+      l.geometryStatus,
+      l.overlapCount,
+      l.outOfBoundsCount,
+      l.doorBlockedCount,
+      l.review?.decision ?? '',
+      l.review?.rating ?? '',
+      l.review ? (l.review.rating / 5).toFixed(2) : '',
+      l.review?.notes ?? '',
+      l.isTrainingExample,
+      l.styleBrief,
+      l.createdAt,
+    ];
+  });
 
   const csv = [
     headers.map(csvEscape).join(','),

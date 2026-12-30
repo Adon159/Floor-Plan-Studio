@@ -208,25 +208,25 @@ export function InspectorView({
 
   return (
     <div className="mx-auto max-w-6xl space-y-8 p-6 lg:p-8">
-      <div className="flex flex-col gap-4 border-b border-slate-200 pb-6 md:flex-row md:items-end md:justify-between">
+      <div className="flex flex-col gap-4 border-b border-[#E6DDD0] pb-6 md:flex-row md:items-end md:justify-between">
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight text-slate-900">
+          <h1 className="text-2xl font-semibold tracking-tight text-[#2B2623]">
             Dataset Inspector &amp; Importers
           </h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <p className="mt-1 text-sm text-[#6B6259]">
             Inspect 3D-FRONT schemas locally or import unseen ResPlan and CubiCasa5k floor plans straight into the held-out Test Split.
           </p>
         </div>
         {tab === '3dfront' && (
           <div className="flex items-center gap-2">
-            <label className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-md border border-slate-300 bg-white px-3.5 py-2 text-xs font-medium text-slate-800 hover:bg-slate-50">
+            <label className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-md border border-[#D8CCB8] bg-white px-3.5 py-2 text-xs font-medium text-[#2B2623] hover:bg-[#FAF6F0]">
               <Upload className="h-3.5 w-3.5" />
               Inspect Local JSON
               <input type="file" accept=".json,application/json" className="hidden" onChange={handleFileChange} />
             </label>
             <button
               onClick={() => exportCategoryMappingPython(mappings)}
-              className="inline-flex items-center gap-2 whitespace-nowrap rounded-md bg-[#1D4ED8] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#1E40AF]"
+              className="inline-flex items-center gap-2 whitespace-nowrap rounded-md bg-[#C25E2A] px-3.5 py-2 text-xs font-medium text-white hover:bg-[#A94E20]"
             >
               <Download className="h-3.5 w-3.5" />
               Export CATEGORY_KEYWORDS
@@ -236,7 +236,7 @@ export function InspectorView({
       </div>
 
       {/* 3-Tab Switcher */}
-      <div className="flex flex-wrap gap-2 border-b border-slate-200 text-xs font-medium">
+      <div className="flex flex-wrap gap-2 border-b border-[#E6DDD0] text-xs font-medium">
         {(
           [
             ['3dfront', '3D-FRONT JSON', FileJson],
@@ -253,8 +253,8 @@ export function InspectorView({
             }}
             className={`inline-flex items-center gap-2 border-b-2 px-3 py-2.5 transition-colors ${
               tab === id
-                ? 'border-[#1D4ED8] text-[#1D4ED8]'
-                : 'border-transparent text-slate-500 hover:text-slate-900'
+                ? 'border-[#C25E2A] text-[#C25E2A]'
+                : 'border-transparent text-[#6B6259] hover:text-[#2B2623]'
             }`}
           >
             <Icon className="h-3.5 w-3.5" />
@@ -264,14 +264,14 @@ export function InspectorView({
       </div>
 
       {error && (
-        <div className="flex items-center gap-2 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-[#B91C1C]">
+        <div className="flex items-center gap-2 rounded-md border border-red-200 bg-red-50 px-4 py-3 text-sm text-[#8C3B31]">
           <AlertCircle className="h-4 w-4 shrink-0" />
           {error}
         </div>
       )}
 
       {importStatus && (
-        <div className="flex items-center gap-2 rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-[#15803D]">
+        <div className="flex items-center gap-2 rounded-md border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm text-[#3D5C3A]">
           <Check className="h-4 w-4 shrink-0" />
           {importStatus}
         </div>
@@ -280,17 +280,17 @@ export function InspectorView({
       {/* --- RESPLAN TAB --- */}
       {tab === 'resplan' && (
         <div className="space-y-6">
-          <div className="rounded-lg border border-slate-200 bg-white p-6 space-y-4">
+          <div className="rounded-lg border border-[#E6DDD0] bg-white p-6 space-y-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div className="space-y-1">
-                <h2 className="text-base font-semibold text-slate-900">
+                <h2 className="text-base font-semibold text-[#2B2623]">
                   Import ResPlan Vector Floor Plan (CC BY 4.0)
                 </h2>
-                <p className="max-w-2xl text-xs leading-relaxed text-slate-600">
+                <p className="max-w-2xl text-xs leading-relaxed text-[#6B6259]">
                   ResPlan provides ~17,000 residential vector floor plans (room polygons, doors, windows) licensed under <strong>CC BY 4.0</strong> (commercial-friendly). Because it contains bare floor plans without furniture, it is ideal for testing how well your model generalizes to unseen room layouts.
                 </p>
               </div>
-              <label className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-md bg-[#1D4ED8] px-4 py-2 text-xs font-medium text-white hover:bg-[#1E40AF]">
+              <label className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-md bg-[#C25E2A] px-4 py-2 text-xs font-medium text-white hover:bg-[#A94E20]">
                 <Upload className="h-3.5 w-3.5" />
                 Upload ResPlan JSON / GeoJSON
                 <input
@@ -301,25 +301,25 @@ export function InspectorView({
                 />
               </label>
             </div>
-            <div className="border-t border-slate-100 pt-3 text-xs text-slate-500">
+            <div className="border-t border-slate-100 pt-3 text-xs text-[#6B6259]">
               Source:{' '}
               <a
                 href="https://github.com/m-agour/ResPlan"
                 target="_blank"
                 rel="noopener noreferrer"
-                className="font-medium text-[#1D4ED8] underline underline-offset-2"
+                className="font-medium text-[#C25E2A] underline underline-offset-2"
               >
                 github.com/m-agour/ResPlan
               </a>{' '}
-              · Coordinates in metres, cm, or mm are automatically scaled to millimetres and tagged as <code className="font-mono text-slate-800">dataset_split = test</code>.
+              · Coordinates in metres, cm, or mm are automatically scaled to millimetres and tagged as <code className="font-mono text-[#2B2623]">dataset_split = test</code>.
             </div>
           </div>
 
-          <div className="rounded-lg border border-dashed border-slate-300 bg-white px-6 py-8 text-xs text-slate-600 space-y-2">
-            <div className="font-medium text-slate-900">Accepted formats (parsed strictly in browser memory)</div>
-            <ul className="list-disc pl-5 space-y-1 text-slate-500">
-              <li>GeoJSON <code className="font-mono text-slate-800">FeatureCollection</code> with Polygon / MultiPolygon room features tagged with <code className="font-mono text-slate-800">room_type</code> or <code className="font-mono text-slate-800">type</code>.</li>
-              <li>ResPlan dictionary JSON with keys like <code className="font-mono text-slate-800">living</code>, <code className="font-mono text-slate-800">bedroom</code>, <code className="font-mono text-slate-800">kitchen</code>, <code className="font-mono text-slate-800">bathroom</code>, and <code className="font-mono text-slate-800">balcony</code>.</li>
+          <div className="rounded-lg border border-dashed border-[#D8CCB8] bg-white px-6 py-8 text-xs text-[#6B6259] space-y-2">
+            <div className="font-medium text-[#2B2623]">Accepted formats (parsed strictly in browser memory)</div>
+            <ul className="list-disc pl-5 space-y-1 text-[#6B6259]">
+              <li>GeoJSON <code className="font-mono text-[#2B2623]">FeatureCollection</code> with Polygon / MultiPolygon room features tagged with <code className="font-mono text-[#2B2623]">room_type</code> or <code className="font-mono text-[#2B2623]">type</code>.</li>
+              <li>ResPlan dictionary JSON with keys like <code className="font-mono text-[#2B2623]">living</code>, <code className="font-mono text-[#2B2623]">bedroom</code>, <code className="font-mono text-[#2B2623]">kitchen</code>, <code className="font-mono text-[#2B2623]">bathroom</code>, and <code className="font-mono text-[#2B2623]">balcony</code>.</li>
             </ul>
           </div>
         </div>
@@ -328,17 +328,17 @@ export function InspectorView({
       {/* --- CUBICASA5K TAB --- */}
       {tab === 'cubicasa' && (
         <div className="space-y-6">
-          <div className="rounded-lg border border-slate-200 bg-white p-6 space-y-4">
+          <div className="rounded-lg border border-[#E6DDD0] bg-white p-6 space-y-4">
             <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
               <div className="space-y-1">
-                <h2 className="text-base font-semibold text-slate-900">
+                <h2 className="text-base font-semibold text-[#2B2623]">
                   Import CubiCasa5k SVG Floor Plan (CC BY-NC-SA 3.0 IGO)
                 </h2>
-                <p className="max-w-2xl text-xs leading-relaxed text-slate-600">
-                  CubiCasa5k contains 5,000 real Finnish residential <code className="font-mono text-slate-900">model.svg</code> plans across 80+ structural and fixture categories. Licensed strictly for <strong>non-commercial research</strong> — use it to stress-test multi-room geometry and fixed kitchen/bath fixtures.
+                <p className="max-w-2xl text-xs leading-relaxed text-[#6B6259]">
+                  CubiCasa5k contains 5,000 real Finnish residential <code className="font-mono text-[#2B2623]">model.svg</code> plans across 80+ structural and fixture categories. Licensed strictly for <strong>non-commercial research</strong> — use it to stress-test multi-room geometry and fixed kitchen/bath fixtures.
                 </p>
               </div>
-              <label className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-md bg-[#1D4ED8] px-4 py-2 text-xs font-medium text-white hover:bg-[#1E40AF]">
+              <label className="inline-flex cursor-pointer items-center gap-2 whitespace-nowrap rounded-md bg-[#C25E2A] px-4 py-2 text-xs font-medium text-white hover:bg-[#A94E20]">
                 <Upload className="h-3.5 w-3.5" />
                 Upload CubiCasa5k model.svg
                 <input
@@ -349,8 +349,8 @@ export function InspectorView({
                 />
               </label>
             </div>
-            <div className="border-t border-slate-100 pt-3 text-xs text-slate-500">
-              Extracts <code className="font-mono text-slate-800">&lt;g class=&quot;Space ...&quot;&gt;</code> room polygons and <code className="font-mono text-slate-800">&lt;g class=&quot;FixedFurniture ...&quot;&gt;</code> fixtures locally in your browser. Imported flats open directly in Studio tagged as <code className="font-mono text-slate-800">dataset_split = test</code>.
+            <div className="border-t border-slate-100 pt-3 text-xs text-[#6B6259]">
+              Extracts <code className="font-mono text-[#2B2623]">&lt;g class=&quot;Space ...&quot;&gt;</code> room polygons and <code className="font-mono text-[#2B2623]">&lt;g class=&quot;FixedFurniture ...&quot;&gt;</code> fixtures locally in your browser. Imported flats open directly in Studio tagged as <code className="font-mono text-[#2B2623]">dataset_split = test</code>.
             </div>
           </div>
         </div>
@@ -359,13 +359,13 @@ export function InspectorView({
       {/* --- 3D-FRONT TAB --- */}
       {tab === '3dfront' && (
         <>
-          <div className="rounded-lg border border-slate-200 bg-white px-4 py-3 text-xs text-slate-600">
+          <div className="rounded-lg border border-[#E6DDD0] bg-white px-4 py-3 text-xs text-[#6B6259]">
             Obtain official 3D-FRONT scene files directly from the{' '}
             <a
               href="https://tianchi.aliyun.com/specials/promotion/alibaba-3d-scene-dataset"
               target="_blank"
               rel="noopener noreferrer"
-              className="font-medium text-[#1D4ED8] underline underline-offset-2"
+              className="font-medium text-[#C25E2A] underline underline-offset-2"
             >
               Alibaba Tianchi dataset page
             </a>
@@ -375,28 +375,28 @@ export function InspectorView({
           {/* Discovered schema tree */}
       <div className="space-y-3">
         <div className="flex items-center justify-between">
-          <h2 className="text-base font-semibold text-slate-900">
+          <h2 className="text-base font-semibold text-[#2B2623]">
             Discovered Key Paths {fileName ? `— ${fileName}` : ''}
           </h2>
           {keyStats.length > 0 && (
-            <span className="font-mono text-xs tabular-nums text-slate-500">
+            <span className="font-mono text-xs tabular-nums text-[#6B6259]">
               {keyStats.length} paths discovered
             </span>
           )}
         </div>
 
         {keyStats.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-slate-300 bg-white px-6 py-10 text-center">
-            <p className="text-sm font-medium text-slate-800">No JSON file loaded yet.</p>
-            <p className="mt-1 text-xs text-slate-500">
+          <div className="rounded-lg border border-dashed border-[#D8CCB8] bg-white px-6 py-10 text-center">
+            <p className="text-sm font-medium text-[#2B2623]">No JSON file loaded yet.</p>
+            <p className="mt-1 text-xs text-[#6B6259]">
               Click “Inspect Local JSON” above to examine a real 3D-FRONT house file or exported room JSON.
             </p>
           </div>
         ) : (
           <div className="grid gap-6 lg:grid-cols-5">
-            <div className="max-h-[420px] overflow-auto rounded-lg border border-slate-200 bg-white lg:col-span-3">
+            <div className="max-h-[420px] overflow-auto rounded-lg border border-[#E6DDD0] bg-white lg:col-span-3">
               <table className="w-full border-collapse text-left text-xs">
-                <thead className="sticky top-0 border-b border-slate-200 bg-slate-50 text-slate-500">
+                <thead className="sticky top-0 border-b border-[#E6DDD0] bg-[#FAF6F0] text-[#6B6259]">
                   <tr>
                     <th className="px-3 py-2 font-medium">Key Path</th>
                     <th className="px-3 py-2 font-medium">Type</th>
@@ -410,13 +410,13 @@ export function InspectorView({
                       onClick={() => {
                         if (rawStringsByPath[stat.path]) setSelectedCategoryPath(stat.path);
                       }}
-                      className={`cursor-pointer hover:bg-slate-50 ${
-                        selectedCategoryPath === stat.path ? 'bg-[#1D4ED8]/5' : ''
+                      className={`cursor-pointer hover:bg-[#FAF6F0] ${
+                        selectedCategoryPath === stat.path ? 'bg-[#C25E2A]/5' : ''
                       }`}
                     >
-                      <td className="px-3 py-2 font-mono text-slate-900">{stat.path}</td>
-                      <td className="px-3 py-2 font-mono text-slate-500">{stat.sampleType}</td>
-                      <td className="px-3 py-2 text-slate-600 truncate max-w-[200px]">
+                      <td className="px-3 py-2 font-mono text-[#2B2623]">{stat.path}</td>
+                      <td className="px-3 py-2 font-mono text-[#6B6259]">{stat.sampleType}</td>
+                      <td className="px-3 py-2 text-[#6B6259] truncate max-w-[200px]">
                         {stat.sampleValues.join(', ') || '—'}
                       </td>
                     </tr>
@@ -425,12 +425,12 @@ export function InspectorView({
               </table>
             </div>
 
-            <div className="space-y-3 rounded-lg border border-slate-200 bg-white p-4 lg:col-span-2">
-              <div className="text-sm font-semibold text-slate-900">Distinct Strings</div>
+            <div className="space-y-3 rounded-lg border border-[#E6DDD0] bg-white p-4 lg:col-span-2">
+              <div className="text-sm font-semibold text-[#2B2623]">Distinct Strings</div>
               <select
                 value={selectedCategoryPath}
                 onChange={(e) => setSelectedCategoryPath(e.target.value)}
-                className="w-full rounded-md border border-slate-300 bg-white px-2.5 py-1.5 font-mono text-xs text-slate-800 focus:border-[#1D4ED8] focus:outline-none"
+                className="w-full rounded-md border border-[#D8CCB8] bg-white px-2.5 py-1.5 font-mono text-xs text-[#2B2623] focus:border-[#C25E2A] focus:outline-none"
               >
                 {Object.keys(rawStringsByPath).map((p) => (
                   <option key={p} value={p}>
@@ -448,11 +448,11 @@ export function InspectorView({
                       key={val}
                       className="flex items-center justify-between border-b border-slate-100 py-1.5 text-xs"
                     >
-                      <span className="font-mono text-slate-800 truncate pr-2">{val}</span>
+                      <span className="font-mono text-[#2B2623] truncate pr-2">{val}</span>
                       <button
                         onClick={() => addDiscoveredToMapping(val)}
                         disabled={mapped}
-                        className="whitespace-nowrap rounded border border-slate-300 px-2 py-0.5 text-[11px] font-medium text-slate-700 hover:bg-slate-50 disabled:border-transparent disabled:text-[#15803D]"
+                        className="whitespace-nowrap rounded border border-[#D8CCB8] px-2 py-0.5 text-[11px] font-medium text-[#4E463F] hover:bg-[#FAF6F0] disabled:border-transparent disabled:text-[#3D5C3A]"
                       >
                         {mapped ? 'Mapped' : 'Add to map'}
                       </button>
@@ -469,10 +469,10 @@ export function InspectorView({
       <div className="space-y-4">
         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
           <div>
-            <h2 className="text-base font-semibold text-slate-900">
+            <h2 className="text-base font-semibold text-[#2B2623]">
               Category Mapping Table (Unverified Seed vs. Checked)
             </h2>
-            <p className="text-xs text-slate-500">
+            <p className="text-xs text-[#6B6259]">
               Verify each real category name against your catalog types before exporting for training.
             </p>
           </div>
@@ -482,20 +482,20 @@ export function InspectorView({
               value={newSourceName}
               onChange={(e) => setNewSourceName(e.target.value)}
               placeholder="Add category string..."
-              className="h-8 rounded-md border border-slate-300 bg-white px-2.5 text-xs text-slate-900 focus:border-[#1D4ED8] focus:outline-none"
+              className="h-8 rounded-md border border-[#D8CCB8] bg-white px-2.5 text-xs text-[#2B2623] focus:border-[#C25E2A] focus:outline-none"
             />
             <button
               onClick={addManualEntry}
-              className="h-8 whitespace-nowrap rounded-md border border-slate-300 bg-white px-3 text-xs font-medium text-slate-700 hover:bg-slate-50"
+              className="h-8 whitespace-nowrap rounded-md border border-[#D8CCB8] bg-white px-3 text-xs font-medium text-[#4E463F] hover:bg-[#FAF6F0]"
             >
               Add
             </button>
           </div>
         </div>
 
-        <div className="overflow-x-auto rounded-lg border border-slate-200 bg-white">
+        <div className="overflow-x-auto rounded-lg border border-[#E6DDD0] bg-white">
           <table className="w-full min-w-[600px] border-collapse text-left text-xs">
-            <thead className="border-b border-slate-200 bg-slate-50 text-slate-500">
+            <thead className="border-b border-[#E6DDD0] bg-[#FAF6F0] text-[#6B6259]">
               <tr>
                 <th className="px-4 py-2.5 font-medium">3D-FRONT Category String</th>
                 <th className="px-4 py-2.5 font-medium">Mapped Catalog Type</th>
@@ -503,10 +503,10 @@ export function InspectorView({
                 <th className="px-4 py-2.5 text-right font-medium">Remove</th>
               </tr>
             </thead>
-            <tbody className="divide-y divide-slate-200">
+            <tbody className="divide-y divide-[#E6DDD0]">
               {mappings.map((entry, idx) => (
                 <tr key={`${entry.sourceCategory}-${idx}`}>
-                  <td className="px-4 py-2.5 font-mono text-slate-900">{entry.sourceCategory}</td>
+                  <td className="px-4 py-2.5 font-mono text-[#2B2623]">{entry.sourceCategory}</td>
                   <td className="px-4 py-2.5">
                     <select
                       value={entry.targetType}
@@ -515,7 +515,7 @@ export function InspectorView({
                           targetType: e.target.value as FurnitureType | 'fixture' | 'ignore',
                         })
                       }
-                      className="rounded border border-slate-300 bg-white px-2 py-1 text-xs text-slate-800 focus:border-[#1D4ED8] focus:outline-none"
+                      className="rounded border border-[#D8CCB8] bg-white px-2 py-1 text-xs text-[#2B2623] focus:border-[#C25E2A] focus:outline-none"
                     >
                       <option value="ignore">Ignore</option>
                       <option value="fixture">Fixed Fixture (Input Only)</option>
@@ -531,8 +531,8 @@ export function InspectorView({
                       onClick={() => updateEntry(idx, { verified: !entry.verified })}
                       className={`inline-flex items-center gap-1 rounded border px-2 py-0.5 font-medium ${
                         entry.verified
-                          ? 'border-emerald-200 bg-emerald-50 text-[#15803D]'
-                          : 'border-slate-300 bg-white text-slate-600'
+                          ? 'border-emerald-200 bg-emerald-50 text-[#3D5C3A]'
+                          : 'border-[#D8CCB8] bg-white text-[#6B6259]'
                       }`}
                     >
                       {entry.verified && <Check className="h-3 w-3" />}
@@ -542,7 +542,7 @@ export function InspectorView({
                   <td className="px-4 py-2.5 text-right">
                     <button
                       onClick={() => onChangeMappings(mappings.filter((_, i) => i !== idx))}
-                      className="text-slate-400 hover:text-[#B91C1C]"
+                      className="text-slate-400 hover:text-[#8C3B31]"
                     >
                       Remove
                     </button>

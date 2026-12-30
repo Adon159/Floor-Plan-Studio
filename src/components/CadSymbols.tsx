@@ -7,6 +7,7 @@ interface SymbolProps {
   strokeWidth: number;
   selected?: boolean;
   hasConflict?: boolean;
+  warmPalette?: boolean;
 }
 
 /**
@@ -20,15 +21,23 @@ export function FurnitureCadSymbol({
   strokeWidth,
   selected = false,
   hasConflict = false,
+  warmPalette = false,
 }: SymbolProps) {
   const hw = item.widthMm / 2;
   const hd = item.depthMm / 2;
   const w = item.widthMm;
   const d = item.depthMm;
-  const ink = hasConflict ? '#B91C1C' : selected ? '#1D4ED8' : stroke;
+  const ink = hasConflict ? '#9E3A30' : selected ? '#C25E2A' : stroke;
   const sw = selected ? strokeWidth * 1.35 : strokeWidth;
   const thin = sw * 0.6;
-  const fill = item.zLayer === 'floor_rug' ? 'rgba(255,255,255,0.65)' : '#FFFFFF';
+  const cushionFill = warmPalette ? '#E8DAC4' : '#FFFFFF';
+  const pillowFill = warmPalette ? '#F8F2E8' : '#FFFFFF';
+  const woodFill = warmPalette ? '#DFC7A9' : '#FFFFFF';
+  const woodAltFill = warmPalette ? '#E6D2B8' : '#FFFFFF';
+  const upholsteryFill = warmPalette ? '#EFE5D6' : '#FFFFFF';
+  const storageFill = warmPalette ? '#E7DCCB' : '#FFFFFF';
+  const rugFill = warmPalette ? 'rgba(235, 224, 206, 0.72)' : 'rgba(255,255,255,0.65)';
+  const fill = item.zLayer === 'floor_rug' ? rugFill : warmPalette ? upholsteryFill : '#FFFFFF';
 
   switch (item.type) {
     case 'rug':
@@ -82,7 +91,7 @@ export function FurnitureCadSymbol({
             width={w - armW * 0.9}
             height={backD}
             rx={24}
-            fill="#FFFFFF"
+            fill={cushionFill}
             stroke={ink}
             strokeWidth={thin}
           />
@@ -93,7 +102,7 @@ export function FurnitureCadSymbol({
             width={armW - 14}
             height={d - 75}
             rx={22}
-            fill="#FFFFFF"
+            fill={cushionFill}
             stroke={ink}
             strokeWidth={thin}
           />
@@ -103,7 +112,7 @@ export function FurnitureCadSymbol({
             width={armW - 14}
             height={d - 75}
             rx={22}
-            fill="#FFFFFF"
+            fill={cushionFill}
             stroke={ink}
             strokeWidth={thin}
           />
@@ -134,7 +143,7 @@ export function FurnitureCadSymbol({
                 width={cw}
                 height={52}
                 rx={16}
-                fill="#FFFFFF"
+                fill={pillowFill}
                 stroke={ink}
                 strokeWidth={thin * 0.85}
               />
@@ -163,7 +172,7 @@ export function FurnitureCadSymbol({
             width={w - armW * 2}
             height={d - backD - 24}
             rx={30}
-            fill="#FFFFFF"
+            fill={cushionFill}
             stroke={ink}
             strokeWidth={thin}
           />
@@ -188,7 +197,7 @@ export function FurnitureCadSymbol({
               cx={-hw * 0.24}
               cy={hd * 0.14}
               r={r1}
-              fill={fill}
+              fill={woodFill}
               stroke={ink}
               strokeWidth={sw}
             />
@@ -196,7 +205,7 @@ export function FurnitureCadSymbol({
               cx={hw * 0.28}
               cy={-hd * 0.22}
               r={r2}
-              fill="#FFFFFF"
+              fill={woodAltFill}
               stroke={ink}
               strokeWidth={sw}
             />
@@ -211,7 +220,7 @@ export function FurnitureCadSymbol({
               cy={0}
               rx={hw}
               ry={hd}
-              fill={fill}
+              fill={woodFill}
               stroke={ink}
               strokeWidth={sw}
             />
@@ -232,7 +241,7 @@ export function FurnitureCadSymbol({
         const r = Math.min(hw, hd);
         return (
           <g>
-            <circle cx={0} cy={0} r={r} fill={fill} stroke={ink} strokeWidth={sw} />
+            <circle cx={0} cy={0} r={r} fill={woodFill} stroke={ink} strokeWidth={sw} />
             <circle
               cx={0}
               cy={0}
@@ -253,7 +262,7 @@ export function FurnitureCadSymbol({
             width={w}
             height={d}
             rx={14}
-            fill={fill}
+            fill={woodFill}
             stroke={ink}
             strokeWidth={sw}
           />
@@ -296,7 +305,7 @@ export function FurnitureCadSymbol({
             y={-hd}
             width={w}
             height={headD}
-            fill="#FFFFFF"
+            fill={woodFill}
             stroke={ink}
             strokeWidth={sw}
           />
@@ -307,7 +316,7 @@ export function FurnitureCadSymbol({
             width={pillowW}
             height={pillowH}
             rx={28}
-            fill="#FFFFFF"
+            fill={pillowFill}
             stroke={ink}
             strokeWidth={thin}
           />
@@ -317,7 +326,7 @@ export function FurnitureCadSymbol({
             width={pillowW}
             height={pillowH}
             rx={28}
-            fill="#FFFFFF"
+            fill={pillowFill}
             stroke={ink}
             strokeWidth={thin}
           />
@@ -347,7 +356,7 @@ export function FurnitureCadSymbol({
         const r = Math.min(hw, hd);
         return (
           <g>
-            <circle cx={0} cy={0} r={r} fill={fill} stroke={ink} strokeWidth={sw} />
+            <circle cx={0} cy={0} r={r} fill={item.type === 'ottoman' ? cushionFill : woodFill} stroke={ink} strokeWidth={sw} />
             <circle
               cx={0}
               cy={0}
@@ -368,7 +377,7 @@ export function FurnitureCadSymbol({
             width={w}
             height={d}
             rx={10}
-            fill={fill}
+            fill={woodFill}
             stroke={ink}
             strokeWidth={sw}
           />
@@ -390,7 +399,7 @@ export function FurnitureCadSymbol({
       const r = Math.min(hw, hd);
       return (
         <g>
-          <circle cx={0} cy={0} r={r} fill="#FFFFFF" stroke={ink} strokeWidth={sw * 0.9} />
+          <circle cx={0} cy={0} r={r} fill={warmPalette ? '#FAF6F0' : '#FFFFFF'} stroke={ink} strokeWidth={sw * 0.9} />
           <circle cx={0} cy={0} r={r * 0.34} fill="none" stroke={ink} strokeWidth={thin} />
           <line x1={-r * 0.7} y1={-r * 0.7} x2={-r * 0.25} y2={-r * 0.25} stroke={ink} strokeWidth={thin * 0.85} />
           <line x1={r * 0.7} y1={-r * 0.7} x2={r * 0.25} y2={-r * 0.25} stroke={ink} strokeWidth={thin * 0.85} />
@@ -433,7 +442,7 @@ export function FurnitureCadSymbol({
             width={w}
             height={d}
             rx={8}
-            fill={fill}
+            fill={woodFill}
             stroke={ink}
             strokeWidth={sw}
           />
@@ -462,7 +471,7 @@ export function FurnitureCadSymbol({
             y={-hd}
             width={w}
             height={d}
-            fill={fill}
+            fill={item.type === 'tv_stand' ? woodFill : storageFill}
             stroke={ink}
             strokeWidth={sw}
           />
@@ -507,7 +516,7 @@ export function FurnitureCadSymbol({
             cx={0}
             cy={0}
             r={r * 0.65}
-            fill="#FFFFFF"
+            fill={warmPalette ? '#D9CEBC' : '#FFFFFF'}
             stroke={ink}
             strokeWidth={thin}
           />
@@ -523,7 +532,7 @@ export function FurnitureCadSymbol({
               <path
                 key={idx}
                 d={`M 0 0 Q ${px} ${py} ${lx} ${ly} Q ${qx} ${qy} 0 0`}
-                fill="#FFFFFF"
+                fill={warmPalette ? (idx % 2 === 0 ? '#8BA47A' : '#A2B793') : '#FFFFFF'}
                 stroke={ink}
                 strokeWidth={thin * 0.9}
               />
@@ -534,18 +543,57 @@ export function FurnitureCadSymbol({
       );
     }
 
-    default:
+    default: {
+      const tick = Math.min(w, d) * 0.14;
+      const fontSize = Math.max(68, Math.min(130, Math.min(w / Math.max(4, item.label.length * 0.68), d * 0.34)));
+      const shortLabel = item.label.length > 14 ? `${item.label.slice(0, 12)}…` : item.label;
       return (
-        <rect
-          x={-hw}
-          y={-hd}
-          width={w}
-          height={d}
-          fill={fill}
-          stroke={ink}
-          strokeWidth={sw}
-        />
+        <g>
+          <rect
+            x={-hw}
+            y={-hd}
+            width={w}
+            height={d}
+            rx={10}
+            fill={fill}
+            stroke={ink}
+            strokeWidth={sw}
+          />
+          <rect
+            x={-hw + 22}
+            y={-hd + 22}
+            width={Math.max(10, w - 44)}
+            height={Math.max(10, d - 44)}
+            fill="none"
+            stroke={ink}
+            strokeWidth={thin * 0.7}
+            strokeOpacity={0.35}
+          />
+          {/* Front-edge indicator line (+y = front) */}
+          <line
+            x1={-hw + tick}
+            y1={hd - Math.min(48, d * 0.16)}
+            x2={hw - tick}
+            y2={hd - Math.min(48, d * 0.16)}
+            stroke={ink}
+            strokeWidth={thin * 0.85}
+            strokeOpacity={0.55}
+          />
+          <text
+            x={0}
+            y={fontSize * 0.28}
+            textAnchor="middle"
+            fontFamily="DM Sans, sans-serif"
+            fontWeight={600}
+            fontSize={fontSize}
+            fill={ink}
+            pointerEvents="none"
+          >
+            {shortLabel}
+          </text>
+        </g>
       );
+    }
   }
 }
 
@@ -553,23 +601,27 @@ export function FixtureCadSymbol({
   fixture,
   stroke,
   strokeWidth,
+  warmPalette = false,
 }: {
   fixture: Fixture;
   stroke: string;
   strokeWidth: number;
+  warmPalette?: boolean;
 }) {
   const hw = fixture.widthMm / 2;
   const hd = fixture.depthMm / 2;
   const w = fixture.widthMm;
   const d = fixture.depthMm;
   const thin = strokeWidth * 0.65;
+  const stoneFill = warmPalette ? '#EFE9DF' : '#FFFFFF';
+  const stoneAlt = warmPalette ? '#E6DDD0' : '#F3F4F6';
 
   let body: React.ReactNode;
   switch (fixture.type) {
     case 'bathtub':
       body = (
         <g>
-          <rect x={-hw} y={-hd} width={w} height={d} fill="#FFFFFF" stroke={stroke} strokeWidth={strokeWidth} />
+          <rect x={-hw} y={-hd} width={w} height={d} fill={stoneFill} stroke={stroke} strokeWidth={strokeWidth} />
           <rect
             x={-hw + 75}
             y={-hd + 75}
@@ -588,8 +640,8 @@ export function FixtureCadSymbol({
     case 'toilet':
       body = (
         <g>
-          <rect x={-hw} y={-hd} width={w} height={d * 0.34} rx={24} fill="#FFFFFF" stroke={stroke} strokeWidth={strokeWidth} />
-          <ellipse cx={0} cy={hd * 0.28} rx={hw * 0.78} ry={hd * 0.66} fill="#FFFFFF" stroke={stroke} strokeWidth={strokeWidth} />
+          <rect x={-hw} y={-hd} width={w} height={d * 0.34} rx={24} fill={stoneFill} stroke={stroke} strokeWidth={strokeWidth} />
+          <ellipse cx={0} cy={hd * 0.28} rx={hw * 0.78} ry={hd * 0.66} fill={stoneFill} stroke={stroke} strokeWidth={strokeWidth} />
           <ellipse cx={0} cy={hd * 0.3} rx={hw * 0.56} ry={hd * 0.44} fill="none" stroke={stroke} strokeWidth={thin} />
         </g>
       );
@@ -599,7 +651,7 @@ export function FixtureCadSymbol({
     case 'sink':
       body = (
         <g>
-          <rect x={-hw} y={-hd} width={w} height={d} fill="#FFFFFF" stroke={stroke} strokeWidth={strokeWidth} />
+          <rect x={-hw} y={-hd} width={w} height={d} fill={stoneFill} stroke={stroke} strokeWidth={strokeWidth} />
           {w >= 950 ? (
             <>
               <rect x={-w * 0.36} y={-hd + 70} width={w * 0.32} height={d - 140} rx={36} fill="none" stroke={stroke} strokeWidth={thin} />
@@ -620,10 +672,10 @@ export function FixtureCadSymbol({
     case 'shower':
       body = (
         <g>
-          <rect x={-hw} y={-hd} width={w} height={d} fill="#F8FAFC" stroke={stroke} strokeWidth={strokeWidth} />
+          <rect x={-hw} y={-hd} width={w} height={d} fill={stoneAlt} stroke={stroke} strokeWidth={strokeWidth} />
           <line x1={-hw} y1={-hd} x2={hw} y2={hd} stroke={stroke} strokeWidth={thin} strokeOpacity={0.55} />
           <line x1={hw} y1={-hd} x2={-hw} y2={hd} stroke={stroke} strokeWidth={thin} strokeOpacity={0.55} />
-          <circle cx={0} cy={0} r={42} fill="#FFFFFF" stroke={stroke} strokeWidth={thin} />
+          <circle cx={0} cy={0} r={42} fill={stoneFill} stroke={stroke} strokeWidth={thin} />
         </g>
       );
       break;
@@ -631,7 +683,7 @@ export function FixtureCadSymbol({
     case 'stove':
       body = (
         <g>
-          <rect x={-hw} y={-hd} width={w} height={d} fill="#FFFFFF" stroke={stroke} strokeWidth={strokeWidth} />
+          <rect x={-hw} y={-hd} width={w} height={d} fill={stoneFill} stroke={stroke} strokeWidth={strokeWidth} />
           {[
             [-hw * 0.44, -hd * 0.4, 88],
             [hw * 0.44, -hd * 0.4, 72],
@@ -647,7 +699,7 @@ export function FixtureCadSymbol({
     case 'fridge':
       body = (
         <g>
-          <rect x={-hw} y={-hd} width={w} height={d} fill="#F3F4F6" stroke={stroke} strokeWidth={strokeWidth} />
+          <rect x={-hw} y={-hd} width={w} height={d} fill={stoneAlt} stroke={stroke} strokeWidth={strokeWidth} />
           <line x1={-hw} y1={-hd} x2={hw} y2={hd} stroke={stroke} strokeWidth={thin} strokeOpacity={0.45} />
           <line x1={hw} y1={-hd} x2={-hw} y2={hd} stroke={stroke} strokeWidth={thin} strokeOpacity={0.45} />
           <line x1={-hw} y1={hd - 55} x2={hw} y2={hd - 55} stroke={stroke} strokeWidth={thin} />
@@ -659,7 +711,7 @@ export function FixtureCadSymbol({
       const stools = Math.max(2, Math.min(4, Math.floor(w / 620)));
       return (
         <g transform={`translate(${fixture.xMm}, ${fixture.yMm}) rotate(${fixture.rotationDeg})`}>
-          <rect x={-hw} y={-hd} width={w} height={d} fill="#FFFFFF" stroke={stroke} strokeWidth={strokeWidth} />
+          <rect x={-hw} y={-hd} width={w} height={d} fill={stoneFill} stroke={stroke} strokeWidth={strokeWidth} />
           {/* Embedded cooktop/sink zone */}
           <rect x={-w * 0.2} y={-hd + 90} width={w * 0.4} height={Math.min(420, d * 0.56)} rx={18} fill="none" stroke={stroke} strokeWidth={thin} />
           <line x1={0} y1={-hd + 90} x2={0} y2={-hd + 90 + Math.min(420, d * 0.56)} stroke={stroke} strokeWidth={thin * 0.8} />
@@ -672,7 +724,7 @@ export function FixtureCadSymbol({
                 cx={stools === 1 ? 0 : sx}
                 cy={hd + 185}
                 r={130}
-                fill="#FFFFFF"
+                fill={stoneFill}
                 stroke={stroke}
                 strokeWidth={thin}
               />
@@ -685,10 +737,10 @@ export function FixtureCadSymbol({
     case 'fireplace':
       body = (
         <g>
-          <rect x={-hw} y={-hd} width={w} height={d} fill="#FFFFFF" stroke={stroke} strokeWidth={strokeWidth} />
+          <rect x={-hw} y={-hd} width={w} height={d} fill={warmPalette ? '#DFC7A9' : '#FFFFFF'} stroke={stroke} strokeWidth={strokeWidth} />
           <path
             d={`M ${-hw + 120} ${-hd + 50} L ${hw - 120} ${-hd + 50} L ${hw - 200} ${hd - 60} L ${-hw + 200} ${hd - 60} Z`}
-            fill="#F3F4F6"
+            fill={warmPalette ? '#5A5047' : '#F3F4F6'}
             stroke={stroke}
             strokeWidth={thin}
           />
@@ -702,7 +754,7 @@ export function FixtureCadSymbol({
       const stepH = d / steps;
       body = (
         <g>
-          <rect x={-hw} y={-hd} width={w} height={d} fill="#FFFFFF" stroke={stroke} strokeWidth={strokeWidth} />
+          <rect x={-hw} y={-hd} width={w} height={d} fill={stoneFill} stroke={stroke} strokeWidth={strokeWidth} />
           {Array.from({ length: steps - 1 }).map((_, i) => (
             <line
               key={i}
@@ -724,7 +776,7 @@ export function FixtureCadSymbol({
     case 'washer':
       body = (
         <g>
-          <rect x={-hw} y={-hd} width={w} height={d} fill="#FFFFFF" stroke={stroke} strokeWidth={strokeWidth} />
+          <rect x={-hw} y={-hd} width={w} height={d} fill={stoneFill} stroke={stroke} strokeWidth={strokeWidth} />
           <circle cx={0} cy={20} r={Math.min(hw, hd) * 0.56} fill="none" stroke={stroke} strokeWidth={thin} />
           <circle cx={0} cy={20} r={Math.min(hw, hd) * 0.34} fill="none" stroke={stroke} strokeWidth={thin * 0.8} />
         </g>
@@ -734,7 +786,7 @@ export function FixtureCadSymbol({
     default:
       body = (
         <g>
-          <rect x={-hw} y={-hd} width={w} height={d} fill="#F3F4F6" stroke={stroke} strokeWidth={strokeWidth} />
+          <rect x={-hw} y={-hd} width={w} height={d} fill={stoneAlt} stroke={stroke} strokeWidth={strokeWidth} />
           <line x1={-hw} y1={-hd} x2={hw} y2={hd} stroke={stroke} strokeWidth={thin * 0.8} strokeOpacity={0.35} />
           <line x1={hw} y1={-hd} x2={-hw} y2={hd} stroke={stroke} strokeWidth={thin * 0.8} strokeOpacity={0.35} />
         </g>

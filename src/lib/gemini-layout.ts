@@ -7,6 +7,7 @@ import type {
   Room,
 } from '../types/plan.ts';
 import { getClearInteriorPolygon, getOpeningGeometry, polygonAreaSqm } from './geometry.ts';
+import { getDefaultHeightForType } from './catalog.ts';
 
 const ai = new GoogleGenAI({
   apiKey: process.env.GEMINI_API_KEY,
@@ -33,57 +34,76 @@ const FURNITURE_TYPES = [
   'floor_plant',
 ];
 
-const VARIATION_SCHEMA = {
-  type: 'object',
-  properties: {
-    variationLabel: { type: 'string' },
-    rationale: { type: 'string' },
-    items: {
-      type: 'array',
+function getAllowedTypes(catalog: CatalogItemDef[], extraItems?: FurnitureItem[]): string[] {
+  const set = new Set<string>(FURNITURE_TYPES);
+  for (const c of catalog) {
+    if (c.type && c.type.trim()) set.add(c.type.trim());
+  }
+  if (extraItems) {
+    for (const it of extraItems) {
+      if (it.type && it.type.trim()) set.add(it.type.trim());
+    }
+  }
+  return Array.from(set);
+}
+
+function buildVariationSchema(allowedTypes: string[]) {
+  return {
+    type: 'object',
+    properties: {
+      variationLabel: { type: 'string' },
+      rationale: { type: 'string' },
       items: {
-        type: 'object',
-        properties: {
-          type: { type: 'string', enum: FURNITURE_TYPES },
-          label: { type: 'string' },
-          variant: {
-            type: 'string',
-            enum: ['rect', 'oval', 'round', 'nested', 'l_shape', 'loveseat', 'standard'],
+        type: 'array',
+        items: {
+          type: 'object',
+          properties: {
+            type: { type: 'string', enum: allowedTypes },
+            label: { type: 'string' },
+            variant: {
+              type: 'string',
+              enum: ['rect', 'oval', 'round', 'nested', 'l_shape', 'loveseat', 'standard'],
+            },
+            xMm: { type: 'number' },
+            yMm: { type: 'number' },
+            widthMm: { type: 'number' },
+            depthMm: { type: 'number' },
+            heightMm: { type: 'number' },
+            rotationDeg: { type: 'number' },
+            zLayer: { type: 'string', enum: ['floor_rug', 'base', 'tabletop'] },
+            rationale: { type: 'string' },
           },
-          xMm: { type: 'number' },
-          yMm: { type: 'number' },
-          widthMm: { type: 'number' },
-          depthMm: { type: 'number' },
-          rotationDeg: { type: 'number' },
-          zLayer: { type: 'string', enum: ['floor_rug', 'base', 'tabletop'] },
-          rationale: { type: 'string' },
+          required: [
+            'type',
+            'label',
+            'xMm',
+            'yMm',
+            'widthMm',
+            'depthMm',
+            'heightMm',
+            'rotationDeg',
+            'zLayer',
+          ],
         },
-        required: [
-          'type',
-          'label',
-          'xMm',
-          'yMm',
-          'widthMm',
-          'depthMm',
-          'rotationDeg',
-          'zLayer',
-        ],
       },
     },
-  },
-  required: ['variationLabel', 'rationale', 'items'],
-};
+    required: ['variationLabel', 'rationale', 'items'],
+  };
+}
 
-const THREE_VARIATIONS_SCHEMA = {
-  type: 'object',
-  properties: {
-    variations: {
-      type: 'array',
-      items: VARIATION_SCHEMA,
-      description: 'Exactly 3 distinct architectural furniture layout options.',
+function buildThreeVariationsSchema(allowedTypes: string[]) {
+  return {
+    type: 'object',
+    properties: {
+      variations: {
+        type: 'array',
+        items: buildVariationSchema(allowedTypes),
+        description: 'Exactly 3 distinct architectural furniture layout options.',
+      },
     },
-  },
-  required: ['variations'],
-};
+    required: ['variations'],
+  };
+}
 
 function summarizeRoomContext(room: Room, exteriorWallMm: number, interiorWallMm: number) {
   const clearPoly = getClearInteriorPolygon(room, exteriorWallMm, interiorWallMm);
@@ -105,6 +125,7 @@ function summarizeRoomContext(room: Room, exteriorWallMm: number, interiorWallMm
   return {
     roomName: room.name,
     roomType: room.roomType,
+    ceilingHeightMm: Math.round(room.ceilingHeightMm ?? 2700),
     centrelinePolygonMm: room.polygon.map((p) => ({ x: Math.round(p.x), y: Math.round(p.y) })),
     clearInteriorPolygonMm: clearPoly.map((p) => ({ x: Math.round(p.x), y: Math.round(p.y) })),
     areaCentrelineSqm: Number(polygonAreaSqm(room.polygon).toFixed(2)),
@@ -120,8 +141,11 @@ function summarizeCatalog(catalog: CatalogItemDef[]) {
     label: c.label,
     widthMm: c.defaultWidthMm,
     depthMm: c.defaultDepthMm,
+    heightMm: c.defaultHeightMm,
+    footprintSqm: Number(((c.defaultWidthMm * c.defaultDepthMm) / 1_000_000).toFixed(2)),
     zLayer: c.defaultLayer,
     variant: c.defaultVariant,
+    isCustom: Boolean(c.isCustom),
   }));
 }
 
@@ -137,27 +161,33 @@ function summarizeFewShots(examples: LayoutRecord[]) {
       yMm: Math.round(it.yMm),
       widthMm: Math.round(it.widthMm),
       depthMm: Math.round(it.depthMm),
+      heightMm: it.heightMm ? Math.round(it.heightMm) : undefined,
       rotationDeg: Math.round(it.rotationDeg),
       zLayer: it.zLayer,
     })),
   }));
 }
 
-function normalizeItems(rawItems: unknown[], prefix: string): FurnitureItem[] {
+function normalizeItems(
+  rawItems: unknown[],
+  prefix: string,
+  allowedTypes: string[],
+  catalog: CatalogItemDef[],
+): FurnitureItem[] {
   if (!Array.isArray(rawItems)) return [];
+  const allowedSet = new Set(allowedTypes);
+  const catalogMap = new Map(catalog.map((c) => [c.type, c]));
   return rawItems.map((it, idx) => {
     const obj = (it ?? {}) as Record<string, unknown>;
-    const type = FURNITURE_TYPES.includes(String(obj.type))
-      ? (String(obj.type) as FurnitureItem['type'])
-      : 'side_table';
+    const rawType = String(obj.type ?? '').trim();
+    const type = allowedSet.has(rawType) ? rawType : 'side_table';
+    const def = catalogMap.get(type);
+    const isCustom = def?.isCustom ?? !FURNITURE_TYPES.includes(type);
     const zLayer =
       obj.zLayer === 'floor_rug' || obj.zLayer === 'tabletop' || obj.zLayer === 'base'
         ? obj.zLayer
-        : type === 'rug'
-          ? 'floor_rug'
-          : type === 'lamp'
-            ? 'tabletop'
-            : 'base';
+        : def?.defaultLayer ??
+          (type === 'rug' ? 'floor_rug' : type === 'lamp' ? 'tabletop' : 'base');
     const variant =
       obj.variant === 'rect' ||
       obj.variant === 'oval' ||
@@ -167,18 +197,28 @@ function normalizeItems(rawItems: unknown[], prefix: string): FurnitureItem[] {
       obj.variant === 'loveseat' ||
       obj.variant === 'standard'
         ? obj.variant
-        : 'standard';
+        : def?.defaultVariant ?? 'standard';
+    const rawHeight = Number(obj.heightMm);
+    const heightMm =
+      Number.isFinite(rawHeight) && rawHeight > 0
+        ? Math.round(rawHeight)
+        : getDefaultHeightForType(type, catalog);
     return {
       id: `${prefix}-${idx + 1}`,
       type,
-      label: typeof obj.label === 'string' && obj.label.trim() ? obj.label.trim() : type,
+      label:
+        typeof obj.label === 'string' && obj.label.trim()
+          ? obj.label.trim()
+          : def?.label ?? type,
       variant,
       xMm: Number(obj.xMm ?? 0),
       yMm: Number(obj.yMm ?? 0),
-      widthMm: Math.max(150, Number(obj.widthMm ?? 500)),
-      depthMm: Math.max(150, Number(obj.depthMm ?? 500)),
+      widthMm: Math.max(150, Number(obj.widthMm ?? def?.defaultWidthMm ?? 500)),
+      depthMm: Math.max(150, Number(obj.depthMm ?? def?.defaultDepthMm ?? 500)),
+      heightMm,
       rotationDeg: ((Number(obj.rotationDeg ?? 0) % 360) + 360) % 360,
       zLayer,
+      isCustom: isCustom || undefined,
       rationale: typeof obj.rationale === 'string' ? obj.rationale : undefined,
     };
   });
@@ -241,6 +281,7 @@ export async function generateLayoutVariations(input: GenerateVariationsInput): 
     approvedExamplesForTasteReference: fewShots.length > 0 ? fewShots : undefined,
   };
 
+  const allowedTypes = getAllowedTypes(input.catalog);
   const interaction = await ai.interactions.create({
     model: 'gemini-helium',
     system_instruction: SYSTEM_INSTRUCTION,
@@ -251,7 +292,7 @@ export async function generateLayoutVariations(input: GenerateVariationsInput): 
     response_format: {
       type: 'text',
       mime_type: 'application/json',
-      schema: THREE_VARIATIONS_SCHEMA,
+      schema: buildThreeVariationsSchema(allowedTypes),
     },
     store: false,
   });
@@ -277,6 +318,8 @@ export async function generateLayoutVariations(input: GenerateVariationsInput): 
     items: normalizeItems(
       Array.isArray(v.items) ? v.items : [],
       `ai-${stamp}-${idx}`,
+      allowedTypes,
+      input.catalog,
     ),
   }));
 }
@@ -302,6 +345,7 @@ export async function generateSingleRoomLayout(input: {
     referenceCatalogSizes: catalogContext,
   };
 
+  const allowedTypes = getAllowedTypes(input.catalog);
   const interaction = await ai.interactions.create({
     model: 'gemini-helium',
     system_instruction: SYSTEM_INSTRUCTION,
@@ -312,7 +356,7 @@ export async function generateSingleRoomLayout(input: {
     response_format: {
       type: 'text',
       mime_type: 'application/json',
-      schema: VARIATION_SCHEMA,
+      schema: buildVariationSchema(allowedTypes),
     },
     store: false,
   });
@@ -329,7 +373,12 @@ export async function generateSingleRoomLayout(input: {
         ? parsed.variationLabel.trim()
         : `${input.room.name} Layout`,
     rationale: typeof parsed.rationale === 'string' ? parsed.rationale.trim() : '',
-    items: normalizeItems(Array.isArray(parsed.items) ? parsed.items : [], `all-${stamp}`),
+    items: normalizeItems(
+      Array.isArray(parsed.items) ? parsed.items : [],
+      `all-${stamp}`,
+      allowedTypes,
+      input.catalog,
+    ),
   };
 }
 
@@ -341,6 +390,7 @@ export interface RefineLayoutInput {
   issues: GeometryIssue[];
   styleBrief: string;
   userNote?: string;
+  catalog?: CatalogItemDef[];
 }
 
 export async function refineLayoutWithAI(input: RefineLayoutInput): Promise<{
@@ -348,6 +398,8 @@ export async function refineLayoutWithAI(input: RefineLayoutInput): Promise<{
   rationale: string;
   items: FurnitureItem[];
 }> {
+  const activeCatalog = input.catalog ?? [];
+  const allowedTypes = getAllowedTypes(activeCatalog, input.currentItems);
   const roomContext = summarizeRoomContext(
     input.room,
     input.exteriorWallMm,
@@ -367,6 +419,7 @@ export async function refineLayoutWithAI(input: RefineLayoutInput): Promise<{
       yMm: Math.round(it.yMm),
       widthMm: Math.round(it.widthMm),
       depthMm: Math.round(it.depthMm),
+      heightMm: Math.round(it.heightMm ?? getDefaultHeightForType(it.type, activeCatalog)),
       rotationDeg: Math.round(it.rotationDeg),
       zLayer: it.zLayer,
     })),
@@ -386,7 +439,7 @@ export async function refineLayoutWithAI(input: RefineLayoutInput): Promise<{
     response_format: {
       type: 'text',
       mime_type: 'application/json',
-      schema: VARIATION_SCHEMA,
+      schema: buildVariationSchema(allowedTypes),
     },
     store: false,
   });
@@ -404,6 +457,11 @@ export async function refineLayoutWithAI(input: RefineLayoutInput): Promise<{
         ? parsed.variationLabel.trim()
         : 'AI Refined Layout',
     rationale: typeof parsed.rationale === 'string' ? parsed.rationale.trim() : '',
-    items: normalizeItems(Array.isArray(parsed.items) ? parsed.items : [], `ref-${stamp}`),
+    items: normalizeItems(
+      Array.isArray(parsed.items) ? parsed.items : [],
+      `ref-${stamp}`,
+      allowedTypes,
+      activeCatalog,
+    ),
   };
 }
