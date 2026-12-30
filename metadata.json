@@ -1,0 +1,6 @@
+{
+  "name": "FlatPlan Studio",
+  "description": "AI-first architectural floor plan and furniture layout studio for scanning, reviewing, labeling, and exporting modern minimal room layouts.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
