@@ -48,6 +48,8 @@ interface FloorPlanCanvasProps {
   selectedItemId?: string | null;
   selectedOpeningId?: string | null;
   openingPlacement?: { type: OpeningType; widthMm: number } | null;
+  wallExposureMap?: Record<string, 'open_space' | 'balcony' | 'interior'> | null;
+  flaggedRoomIds?: string[] | null;
   tool?: CanvasTool;
   snapMm?: number;
   svgRef?: React.RefObject<SVGSVGElement | null>;
@@ -233,6 +235,8 @@ export function FloorPlanCanvas({
   selectedItemId = null,
   selectedOpeningId = null,
   openingPlacement = null,
+  wallExposureMap = null,
+  flaggedRoomIds = null,
   tool = 'select',
   snapMm = 50,
   svgRef: externalSvgRef,
@@ -753,6 +757,46 @@ export function FloorPlanCanvas({
 
             {/* Solid charcoal-espresso poché walls using evenodd fill rule */}
             <path d={pochéPath} fill={wallColor} fillRule="evenodd" />
+
+            {/* Optional objective exterior-wall exposure highlights (Checks tab) */}
+            {wallExposureMap && !monochromePrint && (
+              <g pointerEvents="none">
+                {room.polygon.map((pA, edgeIdx) => {
+                  const pB = room.polygon[(edgeIdx + 1) % room.polygon.length];
+                  const exp = wallExposureMap[`${room.id}:${edgeIdx}`];
+                  if (!exp) return null;
+                  const strokeCol =
+                    exp === 'open_space'
+                      ? '#C25E2A'
+                      : exp === 'balcony'
+                        ? '#B7791F'
+                        : '#7B736A';
+                  return (
+                    <line
+                      key={`exp-${room.id}-${edgeIdx}`}
+                      x1={pA.x}
+                      y1={pA.y}
+                      x2={pB.x}
+                      y2={pB.y}
+                      stroke={strokeCol}
+                      strokeWidth={Math.max(baseStroke * 2.2, 65)}
+                      strokeLinecap="round"
+                      strokeOpacity={exp === 'interior' ? 0.5 : 0.88}
+                    />
+                  );
+                })}
+                {flaggedRoomIds?.includes(room.id) && (
+                  <path
+                    d={polyPath(clearPoly)}
+                    fill="#8C3B31"
+                    fillOpacity={0.05}
+                    stroke="#8C3B31"
+                    strokeWidth={baseStroke * 1.6}
+                    strokeDasharray={`${baseStroke * 4} ${baseStroke * 3}`}
+                  />
+                )}
+              </g>
+            )}
 
             {/* Wall openings (windows & doors with swing arcs) + interactive hit target */}
             {room.openings.map((op) => {

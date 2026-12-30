@@ -45,6 +45,8 @@ import { exportSingleRoomJson, exportSvgElement } from './lib/exporters.ts';
 import { auth, authFetch, logOut, signInWithGoogle } from './lib/firebase.ts';
 import { FloorPlanCanvas } from './components/FloorPlanCanvas.tsx';
 import { StudioView } from './components/StudioView.tsx';
+import { AdvancedCadView } from './components/AdvancedCadView.tsx';
+import type { GeneratedHouseOptionClient } from './components/FullHousePanel.tsx';
 import { TrainingLibraryView } from './components/TrainingLibraryView.tsx';
 import { InspectorView } from './components/InspectorView.tsx';
 import { CatalogView } from './components/CatalogView.tsx';
@@ -61,6 +63,13 @@ type NavSection = 'studio' | 'library' | 'inspector' | 'catalog';
 
 export default function App() {
   const [nav, setNav] = useState<NavSection>('studio');
+  const [studioMode, setStudioMode] = useState<'simple' | 'advanced'>(() => {
+    try {
+      return localStorage.getItem('flatplan_studio_mode') === 'advanced' ? 'advanced' : 'simple';
+    } catch {
+      return 'simple';
+    }
+  });
   const [sidebarOpen, setSidebarOpen] = useState(false);
 
   // Desktop collapsible left sidebar & right inspector panel (persisted)
@@ -194,6 +203,19 @@ export default function App() {
     () => layouts.filter((l) => l.review?.decision === 'approved').length,
     [layouts],
   );
+
+  const activeFlatItemsByRoom = useMemo(() => {
+    const map: Record<string, FurnitureItem[]> = {};
+    for (const r of activeFlat.rooms) {
+      if (activeLayout && activeLayout.roomId === r.id) {
+        map[r.id] = activeLayout.items;
+      } else {
+        const match = layouts.find((l) => l.roomId === r.id);
+        map[r.id] = match ? match.items : [];
+      }
+    }
+    return map;
+  }, [activeFlat.rooms, activeLayout, layouts]);
 
   // Hydrate raw 3D LiDAR overlay from IndexedDB when switching flats
   useEffect(() => {
@@ -1415,6 +1437,102 @@ export default function App() {
     showToast(`Added ${name} (${widthMm.toLocaleString('en-US')} × ${depthMm.toLocaleString('en-US')} mm clear).`);
   }
 
+  function setAndPersistStudioMode(mode: 'simple' | 'advanced') {
+    setStudioMode(mode);
+    try {
+      localStorage.setItem('flatplan_studio_mode', mode);
+    } catch {
+      // ignore storage errors
+    }
+  }
+
+  async function handleApplyGeneratedHouse(
+    option: GeneratedHouseOptionClient,
+    widthMm: number,
+    depthMm: number,
+  ) {
+    if (option.rooms.length === 0) return;
+    const stamp = Date.now().toString(36);
+    const nextFlat: FlatProject = {
+      id: `house-${stamp}`,
+      title: `${option.label} (${Math.round(widthMm / 100) / 10}×${Math.round(depthMm / 100) / 10}m)`,
+      scanMode: 'multi_room',
+      sourceType: 'drawn',
+      sourceDataset: 'ai',
+      datasetSplit: 'train',
+      exteriorWallMm: activeFlat.exteriorWallMm,
+      interiorWallMm: activeFlat.interiorWallMm,
+      areaMode: 'clear',
+      displayUnit: activeFlat.displayUnit,
+      splitGroup: `house_${stamp}`,
+      rooms: option.rooms,
+      updatedAt: new Date().toISOString(),
+    };
+
+    const savedFlat = await persistFlat(nextFlat);
+    const newRecords: LayoutRecord[] = option.rooms.map((room) => {
+      const items = option.itemsByRoom[room.id] ?? [];
+      const diag = runGeometryDiagnostics(
+        room,
+        items,
+        savedFlat.exteriorWallMm,
+        savedFlat.interiorWallMm,
+      );
+      return {
+        id: `house-lay-${stamp}-${room.id}`,
+        flatId: savedFlat.id,
+        flatDbId: savedFlat.dbId,
+        roomId: room.id,
+        roomName: room.name,
+        roomType: room.roomType,
+        roomPolygon: room.polygon,
+        openings: room.openings,
+        fixtures: room.fixtures,
+        variationGroupId: `house-grp-${stamp}`,
+        variationLabel: option.label,
+        source: 'ai',
+        styleBrief,
+        usedFewShotCount: 0,
+        modelRationale: option.summary,
+        items,
+        geometryStatus: diag.status,
+        overlapCount: diag.overlapCount,
+        outOfBoundsCount: diag.outOfBoundsCount,
+        doorBlockedCount: diag.doorBlockedCount,
+        areaClearSqm: diag.areaClearSqm,
+        areaCentrelineSqm: diag.areaCentrelineSqm,
+        isTrainingExample: false,
+        splitGroup: savedFlat.splitGroup,
+        datasetSplit: 'train',
+        sourceDataset: 'ai',
+        createdAt: new Date().toISOString(),
+      };
+    });
+
+    setLayouts((prev) => [...newRecords, ...prev]);
+    setActiveFlatId(savedFlat.id);
+    setActiveRoomId(option.rooms[0].id);
+    setActiveLayoutId(newRecords[0]?.id ?? null);
+    setAndPersistStudioMode('simple');
+    if (user) {
+      void Promise.all(newRecords.map((rec) => persistLayout(rec)));
+    }
+    showToast(`Applied "${option.label}" (${option.rooms.length} rooms with furniture).`);
+  }
+
+  function handleAddRoomFromCad(room: Room) {
+    const nextFlat: FlatProject = {
+      ...activeFlat,
+      scanMode: activeFlat.rooms.length >= 1 ? 'multi_room' : 'single_room',
+      sourceType: 'drawn',
+      rooms: [...activeFlat.rooms, room],
+      updatedAt: new Date().toISOString(),
+    };
+    void persistFlat(nextFlat);
+    setActiveRoomId(room.id);
+    showToast(`Added "${room.name}" from Advanced CAD to Simple Studio.`);
+  }
+
   async function handleSignIn() {
     try {
       await signInWithGoogle();
@@ -1638,6 +1756,28 @@ export default function App() {
           <div className="flex shrink-0 items-center gap-2">
             {nav === 'studio' ? (
               <>
+                <div className="inline-flex rounded-md border border-[#E6DDD0] bg-white p-0.5 text-[11px]">
+                  <button
+                    onClick={() => setAndPersistStudioMode('simple')}
+                    className={`whitespace-nowrap rounded px-2.5 py-1 font-medium transition-colors ${
+                      studioMode === 'simple'
+                        ? 'bg-[#EFE9DF] text-[#2B2623]'
+                        : 'text-[#6B6259] hover:text-[#2B2623]'
+                    }`}
+                  >
+                    Simple
+                  </button>
+                  <button
+                    onClick={() => setAndPersistStudioMode('advanced')}
+                    className={`whitespace-nowrap rounded px-2.5 py-1 font-medium transition-colors ${
+                      studioMode === 'advanced'
+                        ? 'bg-[#2B2623] text-[#FBF8F3]'
+                        : 'text-[#6B6259] hover:text-[#2B2623]'
+                    }`}
+                  >
+                    Advanced CAD
+                  </button>
+                </div>
                 <div className="relative" ref={exportMenuRef}>
                   <button
                     onClick={() => setExportOpen((o) => !o)}
@@ -1702,9 +1842,21 @@ export default function App() {
 
         {/* Active workspace */}
         <main className="min-h-0 flex-1 overflow-auto">
-          {nav === 'studio' && (
+          {nav === 'studio' && studioMode === 'advanced' && (
+            <AdvancedCadView
+              flat={activeFlat}
+              itemsByRoom={activeFlatItemsByRoom}
+              leftOpen={leftOpen}
+              rightOpen={rightOpen}
+              onAddRoomFromCad={handleAddRoomFromCad}
+              onNotify={showToast}
+            />
+          )}
+
+          {nav === 'studio' && studioMode === 'simple' && (
             <StudioView
               flat={activeFlat}
+              allFlats={flats}
               activeRoomId={activeRoom.id}
               activeLayout={activeLayout}
               allLayouts={layouts}
@@ -1742,6 +1894,7 @@ export default function App() {
               onImportPhotoScan={(room) => void handleImportPhotoScan(room)}
               scanOverlay={activeScanOverlay}
               onAddNewRoom={handleAddNewRoom}
+              onApplyGeneratedHouse={(opt, w, d) => void handleApplyGeneratedHouse(opt, w, d)}
               canUndo={undoStack.length > 0}
               canRedo={redoStack.length > 0}
               onUndo={handleUndo}

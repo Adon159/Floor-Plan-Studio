@@ -57,7 +57,15 @@ import {
 import { exportSingleRoomJson, exportSvgElement } from '../lib/exporters.ts';
 import { FloorPlanCanvas, type CanvasTool } from './FloorPlanCanvas.tsx';
 import { Scan3DViewer } from './Scan3DViewer.tsx';
+import { ChecksPanel } from './ChecksPanel.tsx';
+import { FullHousePanel, type GeneratedHouseOptionClient } from './FullHousePanel.tsx';
 import { ImportModal, type ImportedCustomItemPayload } from './ImportModal.tsx';
+import { runResplanChecks } from '../lib/resplan-checks.ts';
+import {
+  loadTrainedBundle,
+  predictRoomType,
+  type TrainedResplanBundle,
+} from '../lib/resplan-models.ts';
 import type { ExtractedPhotoScanRoom, ParsedScanSummary, ScanOverlayData } from '../lib/scan-types.ts';
 
 const FIXTURE_DEFAULTS: Record<FixtureType, { label: string; widthMm: number; depthMm: number }> = {
@@ -79,6 +87,7 @@ const FIXTURE_DEFAULTS: Record<FixtureType, { label: string; widthMm: number; de
 
 interface StudioViewProps {
   flat: FlatProject;
+  allFlats?: FlatProject[];
   activeRoomId: string;
   activeLayout: LayoutRecord | null;
   allLayouts: LayoutRecord[];
@@ -119,6 +128,7 @@ interface StudioViewProps {
   onImportPhotoScan?: (room: ExtractedPhotoScanRoom) => void;
   scanOverlay?: ScanOverlayData | null;
   onAddNewRoom: (name: string, roomType: RoomType, widthMm: number, depthMm: number) => void;
+  onApplyGeneratedHouse?: (option: GeneratedHouseOptionClient, widthMm: number, depthMm: number) => void;
   canUndo: boolean;
   canRedo: boolean;
   onUndo: () => void;
@@ -127,6 +137,7 @@ interface StudioViewProps {
 
 export function StudioView({
   flat,
+  allFlats,
   activeRoomId,
   activeLayout,
   allLayouts,
@@ -162,6 +173,7 @@ export function StudioView({
   onImportPhotoScan,
   scanOverlay = null,
   onAddNewRoom,
+  onApplyGeneratedHouse,
   canUndo,
   canRedo,
   onUndo,
@@ -169,7 +181,11 @@ export function StudioView({
 }: StudioViewProps) {
   const [viewportMode, setViewportMode] = useState<'2d' | '3d'>('2d');
   const [viewMode, setViewMode] = useState<'single' | 'contact_sheet'>('single');
-  const [inspectorTab, setInspectorTab] = useState<'ai' | 'geometry' | 'review'>('ai');
+  const [inspectorTab, setInspectorTab] = useState<'ai' | 'checks' | 'geometry' | 'review'>('ai');
+  const [aiMode, setAiMode] = useState<'single_room' | 'full_house'>('single_room');
+  const [showWallHighlights, setShowWallHighlights] = useState(false);
+  const [zoningClearanceMm, setZoningClearanceMm] = useState(600);
+  const [modelBundle, setModelBundle] = useState<TrainedResplanBundle | null>(() => loadTrainedBundle());
   const [tool, setTool] = useState<CanvasTool>('select');
   const [showDimensions, setShowDimensions] = useState(true);
   const [showItemDims, setShowItemDims] = useState(false);
@@ -255,6 +271,18 @@ export function StudioView({
     return map;
   }, [activeLayout, activeRoom.id, allLayouts, displayedRooms]);
 
+  const checksReport = useMemo(
+    () => runResplanChecks(flat, itemsByRoom, zoningClearanceMm),
+    [flat, itemsByRoom, zoningClearanceMm],
+  );
+  const activeRoomModelPred = useMemo(() => {
+    if (!modelBundle) return null;
+    try {
+      return predictRoomType(modelBundle, flat, activeRoom);
+    } catch {
+      return null;
+    }
+  }, [modelBundle, flat, activeRoom]);
   const diagnostics = useMemo(
     () =>
       runGeometryDiagnostics(
@@ -1279,6 +1307,16 @@ export function StudioView({
                     ? { type: newOpeningType, widthMm: newOpeningWidth }
                     : null
                 }
+                wallExposureMap={
+                  inspectorTab === 'checks' && showWallHighlights
+                    ? checksReport.exterior.exposureMap
+                    : null
+                }
+                flaggedRoomIds={
+                  inspectorTab === 'checks' && showWallHighlights
+                    ? checksReport.flaggedRoomIds
+                    : null
+                }
                 tool={tool}
                 snapMm={snapMm}
                 onSelectItem={setSelectedItemId}
@@ -1441,10 +1479,11 @@ export function StudioView({
       {rightOpen && (
         <aside className="flex w-full shrink-0 flex-col border-t border-[#E6DDD0] bg-[#FAF6F0] lg:w-[320px] lg:border-l lg:border-t-0">
           {/* Segmented tabs */}
-          <div className="grid grid-cols-3 border-b border-[#E6DDD0] text-xs font-medium">
+          <div className="grid grid-cols-4 border-b border-[#E6DDD0] text-[11px] font-medium">
             {(
               [
-                ['ai', 'AI Generate'],
+                ['ai', 'AI'],
+                ['checks', `Checks${checksReport.counts.fail > 0 ? ` (${checksReport.counts.fail})` : ''}`],
                 ['geometry', 'Geometry'],
                 ['review', 'Review'],
               ] as const
@@ -1470,9 +1509,100 @@ export function StudioView({
               </div>
             )}
 
+            {/* --- CHECKS TAB (Objective Rules + Advisory ML Models) --- */}
+            {inspectorTab === 'checks' && (
+              <ChecksPanel
+                flat={flat}
+                activeRoom={activeRoom}
+                allFlats={allFlats && allFlats.length > 0 ? allFlats : [flat]}
+                report={checksReport}
+                showWallHighlights={showWallHighlights}
+                zoningClearanceMm={zoningClearanceMm}
+                onToggleWallHighlights={() => setShowWallHighlights((v) => !v)}
+                onChangeZoningClearance={setZoningClearanceMm}
+                onBundleChange={setModelBundle}
+              />
+            )}
+
             {/* --- AI TAB --- */}
             {inspectorTab === 'ai' && (
               <div className="space-y-4">
+                {/* Mode switcher: Single Room (existing) | Full House (model-guided) */}
+                <div className="grid grid-cols-2 rounded-md border border-[#E6DDD0] bg-white p-0.5 text-[11px]">
+                  <button
+                    onClick={() => setAiMode('single_room')}
+                    className={`rounded py-1.5 font-medium whitespace-nowrap transition-colors ${
+                      aiMode === 'single_room'
+                        ? 'bg-[#EFE9DF] text-[#2B2623]'
+                        : 'text-[#6B6259] hover:text-[#2B2623]'
+                    }`}
+                  >
+                    Single Room
+                  </button>
+                  <button
+                    onClick={() => setAiMode('full_house')}
+                    className={`rounded py-1.5 font-medium whitespace-nowrap transition-colors ${
+                      aiMode === 'full_house'
+                        ? 'bg-[#EFE9DF] text-[#C25E2A]'
+                        : 'text-[#6B6259] hover:text-[#2B2623]'
+                    }`}
+                  >
+                    Full House
+                  </button>
+                </div>
+
+                {aiMode === 'full_house' ? (
+                  <FullHousePanel
+                    exteriorWallMm={flat.exteriorWallMm}
+                    interiorWallMm={flat.interiorWallMm}
+                    areaMode={flat.areaMode}
+                    displayUnit={flat.displayUnit}
+                    catalog={catalog}
+                    styleBrief={styleBrief}
+                    modelBundle={modelBundle}
+                    onChangeStyleBrief={onChangeStyleBrief}
+                    onOpenChecksTrainer={() => setInspectorTab('checks')}
+                    onApplyHouse={(opt, w, d) => onApplyGeneratedHouse?.(opt, w, d)}
+                  />
+                ) : (
+                  <>
+                {modelBundle && activeRoomModelPred && (() => {
+                  const top = activeRoomModelPred.probabilities[0];
+                  const mismatch = top && top.roomType !== activeRoom.roomType && top.probability >= 0.55;
+                  return (
+                    <div
+                      className={`rounded-md border p-2.5 text-[10.5px] leading-snug ${
+                        mismatch
+                          ? 'border-[#E9D7B8] bg-[#FCF8F0] text-[#8F5D14]'
+                          : 'border-[#E6DDD0] bg-white text-[#574F47]'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <span className="font-semibold text-[#2B2623]">
+                          Trained Model ({modelBundle.audit ? 'ResPlan.pkl' : 'Workspace'})
+                        </span>
+                        <button
+                          onClick={() => setInspectorTab('checks')}
+                          className="text-[10px] font-medium text-[#C25E2A] hover:underline"
+                        >
+                          Compare
+                        </button>
+                      </div>
+                      <div className="mt-1 font-mono text-[9.5px] tabular-nums">
+                        Val F1: {modelBundle.modelA.modelValMacroF1.toFixed(3)} vs maj{' '}
+                        {modelBundle.modelA.majorityValMacroF1.toFixed(3)} ·{' '}
+                        {modelBundle.corpusPlanCount.toLocaleString()} plans
+                      </div>
+                      {top && (
+                        <div className="mt-1 text-[10px]">
+                          {mismatch
+                            ? `Advisory: room labeled ${ROOM_TYPE_LABELS[activeRoom.roomType] ?? activeRoom.roomType}, looks like ${ROOM_TYPE_LABELS[top.roomType] ?? top.roomType} (${Math.round(top.probability * 100)}%).`
+                            : `Room check agrees: ${ROOM_TYPE_LABELS[top.roomType] ?? top.roomType} (${Math.round(top.probability * 100)}%).`}
+                        </div>
+                      )}
+                    </div>
+                  );
+                })()}
                 <div className="space-y-1.5">
                   <label className="block font-medium text-[#2B2623]">Style &amp; Spatial Brief</label>
                   <textarea
@@ -1628,8 +1758,20 @@ export function StudioView({
                                 className="h-full w-full"
                               />
                             </div>
-                            <div className="truncate border-t border-[#E6DDD0] px-1.5 py-1 text-center text-[10px] font-medium text-[#2B2623]">
-                              {String.fromCharCode(65 + idx)}. {v.variationLabel.replace(/^Option [A-C]\.?\s*/i, '') || `Opt ${String.fromCharCode(65 + idx)}`}
+                            <div className="flex items-center justify-between gap-1 border-t border-[#E6DDD0] px-1.5 py-1 text-[10px] font-medium text-[#2B2623]">
+                              <span className="truncate">
+                                {String.fromCharCode(65 + idx)}. {v.variationLabel.replace(/^Option [A-C]\.?\s*/i, '') || `Opt ${String.fromCharCode(65 + idx)}`}
+                              </span>
+                              <span
+                                className={`shrink-0 rounded px-1 py-0.5 font-mono text-[8.5px] ${
+                                  v.geometryStatus === 'passed'
+                                    ? 'bg-[#DCE6DA] text-[#3D5C3A]'
+                                    : 'bg-[#EFE1DE] text-[#8C3B31]'
+                                }`}
+                                title={`Objective geometry check: ${v.geometryStatus}`}
+                              >
+                                {v.geometryStatus === 'passed' ? 'OK' : '!'}
+                              </span>
                             </div>
                           </button>
                         );
@@ -1660,6 +1802,8 @@ export function StudioView({
                       {refining ? 'Refining Layout…' : 'Refine Current Plan'}
                     </button>
                   </div>
+                )}
+                  </>
                 )}
               </div>
             )}

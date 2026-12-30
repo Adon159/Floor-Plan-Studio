@@ -465,3 +465,350 @@ export async function refineLayoutWithAI(input: RefineLayoutInput): Promise<{
     ),
   };
 }
+
+// --- Full-House Multi-Room Layout + Furniture Generation (User Dimensions) ---
+
+const ROOM_TYPES_LIST = [
+  'living_room',
+  'bedroom',
+  'dining_room',
+  'home_office',
+  'studio',
+  'corridor',
+  'kitchen_living',
+  'kitchen',
+  'bathroom',
+  'balcony',
+  'foyer',
+  'laundry',
+] as const;
+
+const FIXTURE_TYPES_LIST = [
+  'kitchen_counter',
+  'kitchen_island',
+  'stove',
+  'fridge',
+  'sink',
+  'toilet',
+  'bathtub',
+  'shower',
+  'vanity',
+  'fireplace',
+  'stairs',
+  'washer',
+  'closet',
+  'radiator',
+] as const;
+
+export interface FullHouseInput {
+  widthMm: number;
+  depthMm: number;
+  ceilingHeightMm: number;
+  bedrooms: number;
+  bathrooms: number;
+  includeBalcony: boolean;
+  includeDining: boolean;
+  includeStudy: boolean;
+  styleBrief: string;
+  exteriorWallMm: number;
+  interiorWallMm: number;
+  useModelGuidance: boolean;
+  modelSummary?: {
+    sourceLabel: string;
+    planCount: number;
+    modelValMacroF1: number;
+    classes: string[];
+  };
+  catalog: CatalogItemDef[];
+}
+
+export interface GeneratedHouseOption {
+  id: string;
+  label: string;
+  summary: string;
+  rooms: Room[];
+  itemsByRoom: Record<string, FurnitureItem[]>;
+}
+
+function buildFullHouseSchema(allowedFurnitureTypes: string[]) {
+  return {
+    type: 'object',
+    properties: {
+      options: {
+        type: 'array',
+        description: 'Exactly 2 distinct complete multi-room furnished house layout options fitting inside widthMm x depthMm.',
+        items: {
+          type: 'object',
+          properties: {
+            label: { type: 'string' },
+            summary: { type: 'string' },
+            rooms: {
+              type: 'array',
+              items: {
+                type: 'object',
+                properties: {
+                  name: { type: 'string' },
+                  roomType: { type: 'string', enum: [...ROOM_TYPES_LIST] },
+                  xMm: { type: 'number', description: 'Top-left X coordinate in mm inside house footprint.' },
+                  yMm: { type: 'number', description: 'Top-left Y coordinate in mm inside house footprint.' },
+                  widthMm: { type: 'number', description: 'Room width in mm.' },
+                  depthMm: { type: 'number', description: 'Room depth in mm.' },
+                  exteriorWalls: {
+                    type: 'array',
+                    items: { type: 'boolean' },
+                    description: '4 booleans [top, right, bottom, left] indicating exterior walls.',
+                  },
+                  openings: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        type: { type: 'string', enum: ['door_single', 'door_double', 'door_sliding', 'window'] },
+                        wallIndex: { type: 'number', description: '0=top, 1=right, 2=bottom, 3=left' },
+                        offsetRatio: { type: 'number', description: '0.2 to 0.8 along wall' },
+                        widthMm: { type: 'number' },
+                        swingInward: { type: 'boolean' },
+                        hingeSide: { type: 'string', enum: ['start', 'end'] },
+                      },
+                      required: ['type', 'wallIndex', 'offsetRatio', 'widthMm', 'swingInward', 'hingeSide'],
+                    },
+                  },
+                  fixtures: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        type: { type: 'string', enum: [...FIXTURE_TYPES_LIST] },
+                        label: { type: 'string' },
+                        xMm: { type: 'number', description: 'Center X relative to room top-left.' },
+                        yMm: { type: 'number', description: 'Center Y relative to room top-left.' },
+                        widthMm: { type: 'number' },
+                        depthMm: { type: 'number' },
+                        rotationDeg: { type: 'number' },
+                      },
+                      required: ['type', 'label', 'xMm', 'yMm', 'widthMm', 'depthMm', 'rotationDeg'],
+                    },
+                  },
+                  furniture: {
+                    type: 'array',
+                    items: {
+                      type: 'object',
+                      properties: {
+                        type: { type: 'string', enum: allowedFurnitureTypes },
+                        label: { type: 'string' },
+                        variant: {
+                          type: 'string',
+                          enum: ['rect', 'oval', 'round', 'nested', 'l_shape', 'loveseat', 'standard'],
+                        },
+                        xMm: { type: 'number', description: 'Center X relative to room top-left.' },
+                        yMm: { type: 'number', description: 'Center Y relative to room top-left.' },
+                        widthMm: { type: 'number' },
+                        depthMm: { type: 'number' },
+                        heightMm: { type: 'number' },
+                        rotationDeg: { type: 'number' },
+                        zLayer: { type: 'string', enum: ['floor_rug', 'base', 'tabletop'] },
+                      },
+                      required: ['type', 'label', 'xMm', 'yMm', 'widthMm', 'depthMm', 'heightMm', 'rotationDeg', 'zLayer'],
+                    },
+                  },
+                },
+                required: ['name', 'roomType', 'xMm', 'yMm', 'widthMm', 'depthMm', 'exteriorWalls', 'openings', 'fixtures', 'furniture'],
+              },
+            },
+          },
+          required: ['label', 'summary', 'rooms'],
+        },
+      },
+    },
+    required: ['options'],
+  };
+}
+
+const FULL_HOUSE_SYSTEM_INSTRUCTION = `You are a principal residential architect designing complete, buildable multi-room apartment / house floor plans WITH full interior furniture layouts.
+Strict geometry contract:
+- Overall house bounding box is from (0, 0) to (widthMm, depthMm). +x goes right, +y goes down.
+- Every room MUST be a crisp non-overlapping rectangle defined by (xMm, yMm, widthMm, depthMm) tiled tightly inside [0, widthMm] x [0, depthMm] with zero gaps and zero overlaps.
+- Wall indices for each room rectangle: 0 = top (north), 1 = right (east), 2 = bottom (south), 3 = left (west).
+- Mark exteriorWalls accurately: true where the room edge touches the outer house perimeter (x=0, y=0, x+w=widthMm, y+d=depthMm), false for interior shared partitions.
+- Place doors on shared interior walls connecting rooms logically so EVERY habitable room is reachable via doors (no stranded rooms!). Add exterior windows on habitable rooms touching exterior walls (living room, bedrooms, kitchen, study).
+- Add realistic fixed fixtures in wet/utility rooms (kitchen: kitchen_counter, stove, sink, fridge; bathroom: toilet, vanity, shower or bathtub).
+- Add complete, comfortably spaced furniture inside EVERY habitable room (living room: rug, sofa, coffee_table, armchair/tv_stand, floor_plant; bedrooms: bed, nightstands, wardrobe, rug; dining room: dining_table + chairs; home office: desk + desk_chair + bookshelf).
+- All fixture and furniture xMm, yMm are relative to the ROOM's own top-left corner (0..widthMm, 0..depthMm). Keep non-rug, non-tabletop items comfortably inside the room margins away from door swings!
+- Generate 2 genuinely DISTINCT floor-plan zoning strategies (e.g., Option A: public-front / private-rear linear split, Option B: central social spine / corner bedrooms).`;
+
+export async function generateFullHouseOptions(
+  input: FullHouseInput,
+): Promise<GeneratedHouseOption[]> {
+  const allowedTypes = getAllowedTypes(input.catalog);
+  const promptPayload = {
+    task: 'Design exactly 2 complete, furnished multi-room residential floor-plan options that fit tightly inside the exact house footprint below.',
+    houseFootprintMm: {
+      widthMm: Math.round(input.widthMm),
+      depthMm: Math.round(input.depthMm),
+      totalAreaSqm: Number(((input.widthMm * input.depthMm) / 1_000_000).toFixed(2)),
+      ceilingHeightMm: Math.round(input.ceilingHeightMm),
+      exteriorWallMm: Math.round(input.exteriorWallMm),
+      interiorWallMm: Math.round(input.interiorWallMm),
+    },
+    program: {
+      bedrooms: input.bedrooms,
+      bathrooms: input.bathrooms,
+      includeLivingRoom: true,
+      includeKitchen: true,
+      includeDining: input.includeDining,
+      includeBalcony: input.includeBalcony,
+      includeStudy: input.includeStudy,
+    },
+    styleBrief: input.styleBrief || 'warm modern minimal residential',
+    modelGuidanceContext:
+      input.useModelGuidance && input.modelSummary
+        ? {
+            note: 'Prioritize canonical residential proportions, clear door-connected circulation, and exterior window exposure consistent with the trained ResPlan corpus.',
+            source: input.modelSummary.sourceLabel,
+            plansTrained: input.modelSummary.planCount,
+            valMacroF1: input.modelSummary.modelValMacroF1,
+            typicalRoomTypes: input.modelSummary.classes,
+          }
+        : undefined,
+    referenceCatalogSizes: summarizeCatalog(input.catalog),
+  };
+
+  const interaction = await ai.interactions.create({
+    model: 'gemini-helium',
+    system_instruction: FULL_HOUSE_SYSTEM_INSTRUCTION,
+    input: JSON.stringify(promptPayload),
+    generation_config: {
+      thinking_level: 'medium',
+    },
+    response_format: {
+      type: 'text',
+      mime_type: 'application/json',
+      schema: buildFullHouseSchema(allowedTypes),
+    },
+    store: false,
+  });
+
+  const text = interaction.output_text?.trim();
+  if (!text) {
+    throw new Error('The layout generator returned an empty response. Please try again.');
+  }
+
+  const parsed = JSON.parse(text) as { options?: Array<Record<string, unknown>> };
+  const rawOptions = Array.isArray(parsed.options) ? parsed.options : [];
+  if (rawOptions.length === 0) {
+    throw new Error('No full-house layout options were returned.');
+  }
+
+  const stamp = Date.now().toString(36);
+  const validRoomTypes = new Set<string>(ROOM_TYPES_LIST);
+  const validFixtureTypes = new Set<string>(FIXTURE_TYPES_LIST);
+
+  return rawOptions.slice(0, 2).map((opt, optIdx) => {
+    const rawRooms = Array.isArray(opt.rooms) ? (opt.rooms as Array<Record<string, unknown>>) : [];
+    const rooms: Room[] = [];
+    const itemsByRoom: Record<string, FurnitureItem[]> = {};
+
+    rawRooms.forEach((rr, rIdx) => {
+      const rx = Math.max(0, Math.min(input.widthMm - 600, Math.round(Number(rr.xMm ?? 0))));
+      const ry = Math.max(0, Math.min(input.depthMm - 600, Math.round(Number(rr.yMm ?? 0))));
+      const rw = Math.max(900, Math.min(input.widthMm - rx, Math.round(Number(rr.widthMm ?? 3000))));
+      const rd = Math.max(900, Math.min(input.depthMm - ry, Math.round(Number(rr.depthMm ?? 3000))));
+
+      const roomId = `house-${stamp}-${optIdx}-r${rIdx}`;
+      const rawRt = String(rr.roomType ?? 'living_room');
+      const roomType = (validRoomTypes.has(rawRt) ? rawRt : 'living_room') as Room['roomType'];
+
+      // Compute reliable exterior wall flags directly against house footprint as safeguard
+      const tol = 120;
+      const computedExt = [
+        ry <= tol,
+        rx + rw >= input.widthMm - tol,
+        ry + rd >= input.depthMm - tol,
+        rx <= tol,
+      ];
+      const rawExt = Array.isArray(rr.exteriorWalls) ? rr.exteriorWalls : [];
+      const wallIsExterior = [0, 1, 2, 3].map((wi) =>
+        typeof rawExt[wi] === 'boolean' ? Boolean(rawExt[wi]) || computedExt[wi] : computedExt[wi],
+      );
+
+      const rawOps = Array.isArray(rr.openings) ? (rr.openings as Array<Record<string, unknown>>) : [];
+      const openings: Room['openings'] = rawOps.map((op, oi) => {
+        const opType =
+          op.type === 'door_double' || op.type === 'door_sliding' || op.type === 'window'
+            ? op.type
+            : 'door_single';
+        const wi = Math.max(0, Math.min(3, Math.round(Number(op.wallIndex ?? 0))));
+        const wallLen = wi === 0 || wi === 2 ? rw : rd;
+        const rawW = Number(op.widthMm ?? (opType === 'window' ? 1400 : 860));
+        const widthMm = Math.max(500, Math.min(Math.max(550, wallLen - 250), Math.round(rawW)));
+        return {
+          id: `${roomId}-op${oi}`,
+          type: opType,
+          wallIndex: wi,
+          offsetRatio: Math.max(0.18, Math.min(0.82, Number(op.offsetRatio ?? 0.5))),
+          widthMm,
+          swingInward: op.swingInward !== false,
+          hingeSide: op.hingeSide === 'end' ? 'end' : 'start',
+        };
+      });
+
+      const rawFixes = Array.isArray(rr.fixtures) ? (rr.fixtures as Array<Record<string, unknown>>) : [];
+      const fixtures: Room['fixtures'] = rawFixes
+        .filter((fx) => validFixtureTypes.has(String(fx.type ?? '')))
+        .map((fx, fi) => ({
+          id: `${roomId}-fx${fi}`,
+          type: String(fx.type) as Room['fixtures'][number]['type'],
+          label: typeof fx.label === 'string' && fx.label.trim() ? fx.label.trim() : String(fx.type),
+          xMm: Math.max(150, Math.min(rw - 150, Math.round(Number(fx.xMm ?? rw / 2)))),
+          yMm: Math.max(150, Math.min(rd - 150, Math.round(Number(fx.yMm ?? rd / 2)))),
+          widthMm: Math.max(250, Math.min(rw, Math.round(Number(fx.widthMm ?? 600)))),
+          depthMm: Math.max(250, Math.min(rd, Math.round(Number(fx.depthMm ?? 600)))),
+          rotationDeg: ((Number(fx.rotationDeg ?? 0) % 360) + 360) % 360,
+        }));
+
+      const room: Room = {
+        id: roomId,
+        name:
+          typeof rr.name === 'string' && rr.name.trim()
+            ? rr.name.trim()
+            : `Room ${rIdx + 1}`,
+        roomType,
+        originXMm: rx,
+        originYMm: ry,
+        ceilingHeightMm: Math.round(input.ceilingHeightMm),
+        polygon: [
+          { x: 0, y: 0 },
+          { x: rw, y: 0 },
+          { x: rw, y: rd },
+          { x: 0, y: rd },
+        ],
+        wallIsExterior,
+        openings,
+        fixtures,
+      };
+      rooms.push(room);
+
+      const rawFurn = Array.isArray(rr.furniture) ? rr.furniture : [];
+      const normalized = normalizeItems(rawFurn, `${roomId}-it`, allowedTypes, input.catalog).map(
+        (it) => ({
+          ...it,
+          xMm: Math.max(100, Math.min(rw - 100, Math.round(it.xMm))),
+          yMm: Math.max(100, Math.min(rd - 100, Math.round(it.yMm))),
+        }),
+      );
+      itemsByRoom[roomId] = normalized;
+    });
+
+    return {
+      id: `house-opt-${stamp}-${optIdx}`,
+      label:
+        typeof opt.label === 'string' && opt.label.trim()
+          ? opt.label.trim()
+          : `House Option ${String.fromCharCode(65 + optIdx)}`,
+      summary: typeof opt.summary === 'string' ? opt.summary.trim() : '',
+      rooms,
+      itemsByRoom,
+    };
+  });
+}
+
